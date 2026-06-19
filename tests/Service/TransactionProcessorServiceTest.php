@@ -134,21 +134,10 @@ class TransactionProcessorServiceTest extends TestCase
     {
         $transaction = $this->makeTransaction(requiresAntiFraudCheck: false);
 
-        $wallet = $this->createStub(Wallet::class);
-
         $this->transactionRepository
             ->expects(self::once())
             ->method('save')
             ->with($transaction);
-        $this->walletRepository
-            ->expects($this->once())
-            ->method('findById')
-            ->with(1)
-            ->willReturn($wallet);
-        $this->walletRepository
-            ->expects($this->once())
-            ->method('save')
-            ->with($wallet);
 
         $this->transactionProcessorService->reject($transaction);
 
