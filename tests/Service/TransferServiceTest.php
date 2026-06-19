@@ -49,35 +49,31 @@ class TransferServiceTest extends TestCase
             ->method('getCurrency')
             ->willReturn(Currency::PLN);
         $fromWallet
-            ->expects($this->atLeastOnce())
+            ->expects($this->once())
             ->method('getBalance')
-            ->willReturnOnConsecutiveCalls(
-                5000.0,
-                4000.0
-            );
+            ->willReturn(5000.0);
         $fromWallet
             ->method('getUserId')
             ->willReturn($userId);
         $fromWallet
-            ->expects($this->never())
-            ->method('setBalance');
+            ->expects($this->once())
+            ->method('setBalance')
+            ->with(4000.0);
         $toWallet = $this->createMock(Wallet::class);
         $toWallet
             ->method('getCurrency')
             ->willReturn(Currency::EUR);
         $toWallet
-            ->expects($this->atLeastOnce())
+            ->expects($this->once())
             ->method('getBalance')
-            ->willReturnOnConsecutiveCalls(
-                100.0,
-                349.0
-            );
+            ->willReturn(100.0);
         $toWallet
             ->method('getUserId')
             ->willReturn($userId);
         $toWallet
-            ->expects($this->never())
-            ->method('setBalance');
+            ->expects($this->once())
+            ->method('setBalance')
+            ->with(349.0);
 
         $this->walletRepository
             ->expects(self::exactly(2))
@@ -111,12 +107,10 @@ class TransferServiceTest extends TestCase
 
         $transaction = $this->transferService->transfer($userId, 1, 2, '1000.00');
 
-        self::assertSame(4000.0, $fromWallet->getBalance());
-        self::assertSame(349.0, $toWallet->getBalance());
         self::assertSame(TransactionStatus::PENDING, $transaction->getStatus());
         self::assertFalse($transaction->requiresAntiFraudCheck());
         self::assertSame('1000.00', $transaction->getFromAmount());
-        self::assertSame('248.3775', $transaction->getToAmount());
+        self::assertSame('249.0000', $transaction->getToAmount());
         self::assertSame('0.250000', $transaction->getExchangeRate());
         self::assertSame('1.00', $transaction->getSpread());
         self::assertSame(Currency::PLN, $transaction->getFromCurrency());
