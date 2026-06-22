@@ -9,6 +9,7 @@ use App\Entity\Wallet;
 use App\Enum\Currency;
 use App\Enum\TransactionStatus;
 use App\Exception\WalletBlockedException;
+use App\Exception\WalletInsufficientFundsException;
 use App\Exception\WalletNotFoundException;
 use App\Repository\TransactionRepositoryInterface;
 use App\Repository\WalletRepositoryInterface;
@@ -52,7 +53,7 @@ class TransferServiceTest extends TestCase
             ->method('getCurrency')
             ->willReturn(Currency::PLN);
         $fromWallet
-            ->expects($this->once())
+            ->expects($this->exactly(2))
             ->method('getBalance')
             ->willReturn(5000.0);
         $fromWallet
@@ -139,6 +140,7 @@ class TransferServiceTest extends TestCase
     public function testTransferThrowsWhenToWalletNotFound(): void
     {
         $fromWallet = Wallet::create(1, Currency::PLN);
+        $fromWallet->setBalance(200.0);
 
         $this->walletRepository
             ->method('findById')
@@ -190,6 +192,9 @@ class TransferServiceTest extends TestCase
         $fromWallet
             ->method('isBlocked')
             ->willReturn(false);
+        $fromWallet
+            ->method('getBalance')
+            ->willReturn(200.0);
 
         $toWallet = $this->createMock(Wallet::class);
         $toWallet
@@ -235,6 +240,7 @@ class TransferServiceTest extends TestCase
     public function testTransferThrowsWhenToWalletBelongsToOtherUser(): void
     {
         $fromWallet = Wallet::create(1, Currency::PLN);
+        $fromWallet->setBalance(200.0);
         $toWallet = Wallet::create(2, Currency::EUR);
 
         $this->walletRepository
@@ -327,5 +333,27 @@ class TransferServiceTest extends TestCase
             'exchangeRate' => 2.0,
             'expectedResult' => true,
         ];
+    }
+
+    public function testTransferThrowsWhenAmountExceedsBalance(): void {
+        $userId = 1;
+        $fromWallet = Wallet::create($userId, Currency::PLN);
+        $fromWallet->setBalance(100.00);
+
+        $toWallet = Wallet::create($userId, Currency::EUR);
+
+        $this->walletRepository
+            ->method('findById')
+            ->willReturnMap([
+                [1, $fromWallet],
+                [2, $toWallet],
+            ]);
+
+        $this->transactionRepository->expects(self::never())->method('save');
+
+        $this->expectException(WalletInsufficientFundsException::class);
+        $this->expectExceptionMessage('Wallet 1 has insufficient funds.');
+
+        $this->transferService->transfer($userId, 1, 2, '100.01');
     }
 }

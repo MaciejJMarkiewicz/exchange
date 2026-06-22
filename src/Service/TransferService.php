@@ -7,6 +7,7 @@ namespace App\Service;
 use App\Entity\Transaction;
 use App\Enum\Currency;
 use App\Exception\WalletBlockedException;
+use App\Exception\WalletInsufficientFundsException;
 use App\Exception\WalletNotFoundException;
 use App\Repository\TransactionRepositoryInterface;
 use App\Repository\WalletRepositoryInterface;
@@ -33,6 +34,9 @@ readonly class TransferService
         }
         if ($fromWallet->isBlocked()) {
             throw new WalletBlockedException($fromWalletId);
+        }
+        if ($fromWallet->getBalance() < (float) $fromAmount) {
+            throw new WalletInsufficientFundsException($fromWalletId);
         }
 
         $toWallet = $this->walletRepository->findById($toWalletId);
