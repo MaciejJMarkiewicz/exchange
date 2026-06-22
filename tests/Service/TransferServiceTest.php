@@ -14,7 +14,9 @@ use App\Repository\WalletRepositoryInterface;
 use App\Service\ExchangeRateService;
 use App\Service\SpreadService;
 use App\Service\TransferService;
+use Generator;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 #[AllowMockObjectsWithoutExpectations]
@@ -188,5 +190,82 @@ class TransferServiceTest extends TestCase
         $this->expectExceptionMessage('Wallet 2 not found.');
 
         $this->transferService->transfer(1, 1, 2, '100.00');
+    }
+    #[DataProvider('antiFraudDataProvider')]
+    public function testAntiFraudCheckThresholds(
+        string $fromAmount,
+        Currency $fromCurrency,
+        float $exchangeRate,
+        bool $expectedResult,
+    ): void
+    {
+        $userId = 1;
+        $fromWallet = $this->createMock(Wallet::class);
+        $fromWallet
+            ->method('getCurrency')
+            ->willReturn($fromCurrency);
+        $fromWallet
+            ->method('getBalance')
+            ->willReturn(100000.0);
+        $fromWallet
+            ->method('getUserId')
+            ->willReturn($userId);
+
+        $toWallet = $this->createMock(Wallet::class);
+        $toWallet
+            ->method('getCurrency')
+            ->willReturn(Currency::USD);
+        $toWallet
+            ->method('getBalance')
+            ->willReturn(100.0);
+        $toWallet
+            ->method('getUserId')
+            ->willReturn($userId);
+
+        $this->walletRepository
+            ->method('findById')
+            ->willReturnMap([
+                [1, $fromWallet],
+                [2, $toWallet],
+            ]);
+
+        $this->exchangeRateService
+            ->method('getExchangeRateBetween')
+            ->willReturnMap([
+                [$fromCurrency, Currency::USD, 1.0],
+                [$fromCurrency, Currency::EUR, $exchangeRate],
+            ]);
+
+        $transaction = $this->transferService->transfer($userId, 1, 2, $fromAmount);
+
+        self::assertSame($expectedResult, $transaction->requiresAntiFraudCheck());
+    }
+
+    public static function antiFraudDataProvider(): Generator
+    {
+        yield 'just under limit in EUR' => [
+            'fromAmount' => '14999.99',
+            'fromCurrency' => Currency::EUR,
+            'exchangeRate' => 1.0,
+            'expectedResult' => false,
+        ];
+        yield 'exactly limit in EUR' => [
+            'fromAmount' => '15000.00',
+            'fromCurrency' => Currency::EUR,
+            'exchangeRate' => 1.0,
+            'expectedResult' => false,
+        ];
+        yield 'just over limit in EUR' => [
+            'fromAmount' => '15000.01',
+            'fromCurrency' => Currency::EUR,
+            'exchangeRate' => 1.0,
+            'expectedResult' => true,
+        ];
+        yield 'under limit in CHF but over limit in EUR' => [
+            'fromAmount' => '14000.00',
+            'fromCurrency' => Currency::CHF,
+            'exchangeRate' => 2.0,
+            'expectedResult' => true,
+        ];
     }
 }
