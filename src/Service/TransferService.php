@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\Entity\Transaction;
 use App\Enum\Currency;
+use App\Exception\WalletBlockedException;
 use App\Exception\WalletNotFoundException;
 use App\Repository\TransactionRepositoryInterface;
 use App\Repository\WalletRepositoryInterface;
@@ -30,10 +31,16 @@ readonly class TransferService
         if (null === $fromWallet || $fromWallet->getUserId() !== $userId) {
             throw new WalletNotFoundException($fromWalletId);
         }
+        if ($fromWallet->isBlocked()) {
+            throw new WalletBlockedException($fromWalletId);
+        }
 
         $toWallet = $this->walletRepository->findById($toWalletId);
         if (null === $toWallet || $toWallet->getUserId() !== $userId) {
             throw new WalletNotFoundException($toWalletId);
+        }
+        if ($toWallet->isBlocked()) {
+            throw new WalletBlockedException($toWalletId);
         }
 
         $fromCurrency = $fromWallet->getCurrency();

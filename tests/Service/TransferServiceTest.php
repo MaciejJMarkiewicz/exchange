@@ -8,6 +8,7 @@ use App\Entity\Transaction;
 use App\Entity\Wallet;
 use App\Enum\Currency;
 use App\Enum\TransactionStatus;
+use App\Exception\WalletBlockedException;
 use App\Exception\WalletNotFoundException;
 use App\Repository\TransactionRepositoryInterface;
 use App\Repository\WalletRepositoryInterface;
@@ -152,6 +153,65 @@ class TransferServiceTest extends TestCase
         $this->expectExceptionMessage('Wallet 99 not found.');
 
         $this->transferService->transfer(1, 1, 99, '100.00');
+    }
+
+    public function testTransferThrowsWhenFromWalletBlocked(): void
+    {
+        $userId = 1;
+        $fromWallet = $this->createMock(Wallet::class);
+        $fromWallet
+            ->method('isBlocked')
+            ->willReturn(true);
+        $fromWallet
+            ->method('getUserId')
+            ->willReturn($userId);
+
+        $this->walletRepository
+            ->expects(self::once())
+            ->method('findById')
+            ->with(1)
+            ->willReturn($fromWallet);
+
+        $this->transactionRepository->expects(self::never())->method('save');
+
+        $this->expectException(WalletBlockedException::class);
+        $this->expectExceptionMessage('Wallet 1 is blocked.');
+
+        $this->transferService->transfer(1, 1, 2, '100.00');
+    }
+
+    public function testTransferThrowsWhenToWalletBlocked(): void
+    {
+        $userId = 1;
+        $fromWallet = $this->createMock(Wallet::class);
+        $fromWallet
+            ->method('getUserId')
+            ->willReturn($userId);
+        $fromWallet
+            ->method('isBlocked')
+            ->willReturn(false);
+
+        $toWallet = $this->createMock(Wallet::class);
+        $toWallet
+            ->method('getUserId')
+            ->willReturn($userId);
+        $toWallet
+            ->method('isBlocked')
+            ->willReturn(true);
+
+        $this->walletRepository
+            ->method('findById')
+            ->willReturnMap([
+                [1, $fromWallet],
+                [2, $toWallet],
+            ]);
+
+        $this->transactionRepository->expects(self::never())->method('save');
+
+        $this->expectException(WalletBlockedException::class);
+        $this->expectExceptionMessage('Wallet 2 is blocked.');
+
+        $this->transferService->transfer(1, 1, 2, '100.00');
     }
 
     public function testTransferThrowsWhenFromWalletBelongsToOtherUser(): void
