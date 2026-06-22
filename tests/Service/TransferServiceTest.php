@@ -84,7 +84,7 @@ class TransferServiceTest extends TestCase
             ]);
 
         $this->exchangeRateService
-            ->expects(self::once())
+            ->expects(self::exactly(2))
             ->method('getExchangeRateBetween')
             ->with(Currency::PLN, Currency::EUR)
             ->willReturn(0.25);

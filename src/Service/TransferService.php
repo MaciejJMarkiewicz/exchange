@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Entity\Transaction;
+use App\Enum\Currency;
 use App\Exception\WalletNotFoundException;
 use App\Repository\TransactionRepositoryInterface;
 use App\Repository\WalletRepositoryInterface;
@@ -51,6 +52,9 @@ readonly class TransferService
         $this->walletRepository->save($fromWallet);
         $this->walletRepository->save($toWallet);
 
+        $antiFraudExchangeRate = $this->exchangeRateService->getExchangeRateBetween($fromCurrency, Currency::EUR);
+        $antiFraudAmount = (float) $fromAmount * $antiFraudExchangeRate;
+
         $transaction = Transaction::create(
             fromWalletId: $fromWalletId,
             toWalletId: $toWalletId,
@@ -60,7 +64,7 @@ readonly class TransferService
             toCurrency: $toCurrency,
             spread: $spread,
             exchangeRate: number_format($exchangeRate, 6, '.', ''),
-            requiresAntiFraudCheck: $toAmount > 15_000,
+            requiresAntiFraudCheck: $antiFraudAmount > 15_000,
         );
 
         $this->transactionRepository->save($transaction);
