@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Enum\Currency;
+use App\Exception\WalletBlockedException;
+use App\Exception\WalletInsufficientFundsException;
 use DateTimeImmutable;
+use InvalidArgumentException;
 
 class Wallet
 {
@@ -73,6 +76,28 @@ class Wallet
         $this->balance = $balance;
     }
 
+    public function credit(float $amount): void
+    {
+        $this->assertIsBlocked();
+        $this->assertPositiveAmount($amount);
+
+        $this->balance += $amount;
+        $this->touch();
+    }
+
+    public function debit(float $amount): void
+    {
+        $this->assertIsBlocked();
+        $this->assertPositiveAmount($amount);
+
+        if ($this->balance < $amount) {
+            throw new WalletInsufficientFundsException((int) $this->id);
+        }
+
+        $this->balance -= $amount;
+        $this->touch();
+    }
+
     public function setIsBlocked(bool $isBlocked): void
     {
         $this->isBlocked = $isBlocked;
@@ -81,5 +106,24 @@ class Wallet
     public function setLastActivityAt(?DateTimeImmutable $lastActivityAt): void
     {
         $this->lastActivityAt = $lastActivityAt;
+    }
+
+    private function touch(): void
+    {
+        $this->lastActivityAt = new DateTimeImmutable();
+    }
+
+    private function assertIsBlocked(): void
+    {
+        if ($this->isBlocked) {
+            throw new WalletBlockedException((int) $this->id);
+        }
+    }
+
+    private function assertPositiveAmount(float $amount): void
+    {
+        if($amount <= 0.0){
+            throw new InvalidArgumentException('Amount must be positive.');
+        }
     }
 }
