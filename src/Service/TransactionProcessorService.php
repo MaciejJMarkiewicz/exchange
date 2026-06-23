@@ -29,11 +29,9 @@ final readonly class TransactionProcessorService
             return;
         }
 
-        $fromWallet->setBalance($fromWallet->getBalance() - (float) $transaction->getFromAmount());
-        $fromWallet->setLastActivityAt(new DateTimeImmutable());
+        $fromWallet->debit((float) $transaction->getFromAmount());
 
-        $toWallet->setBalance($toWallet->getBalance() + (float) $transaction->getToAmount());
-        $toWallet->setLastActivityAt(new DateTimeImmutable());
+        $toWallet->credit((float) $transaction->getToAmount());
 
         $this->walletRepository->save($fromWallet);
         $this->walletRepository->save($toWallet);

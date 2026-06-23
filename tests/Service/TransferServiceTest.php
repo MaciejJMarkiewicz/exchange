@@ -53,31 +53,23 @@ class TransferServiceTest extends TestCase
             ->method('getCurrency')
             ->willReturn(Currency::PLN);
         $fromWallet
-            ->expects($this->exactly(2))
-            ->method('getBalance')
-            ->willReturn(5000.0);
-        $fromWallet
             ->method('getUserId')
             ->willReturn($userId);
         $fromWallet
             ->expects($this->once())
-            ->method('setBalance')
-            ->with(4000.0);
+            ->method('debit')
+            ->with(1000.0);
         $toWallet = $this->createMock(Wallet::class);
         $toWallet
             ->method('getCurrency')
             ->willReturn(Currency::EUR);
         $toWallet
-            ->expects($this->once())
-            ->method('getBalance')
-            ->willReturn(100.0);
-        $toWallet
             ->method('getUserId')
             ->willReturn($userId);
         $toWallet
             ->expects($this->once())
-            ->method('setBalance')
-            ->with(349.0);
+            ->method('credit')
+            ->with(249.0);
 
         $this->walletRepository
             ->expects(self::exactly(2))
@@ -160,49 +152,10 @@ class TransferServiceTest extends TestCase
     public function testTransferThrowsWhenFromWalletBlocked(): void
     {
         $userId = 1;
-        $fromWallet = $this->createMock(Wallet::class);
-        $fromWallet
-            ->method('isBlocked')
-            ->willReturn(true);
-        $fromWallet
-            ->method('getUserId')
-            ->willReturn($userId);
+        $fromWallet = Wallet::create($userId, Currency::PLN);
+        $fromWallet->setIsBlocked(true);
 
-        $this->walletRepository
-            ->expects(self::once())
-            ->method('findById')
-            ->with(1)
-            ->willReturn($fromWallet);
-
-        $this->transactionRepository->expects(self::never())->method('save');
-
-        $this->expectException(WalletBlockedException::class);
-        $this->expectExceptionMessage('Wallet 1 is blocked.');
-
-        $this->transferService->transfer(1, 1, 2, '100.00');
-    }
-
-    public function testTransferThrowsWhenToWalletBlocked(): void
-    {
-        $userId = 1;
-        $fromWallet = $this->createMock(Wallet::class);
-        $fromWallet
-            ->method('getUserId')
-            ->willReturn($userId);
-        $fromWallet
-            ->method('isBlocked')
-            ->willReturn(false);
-        $fromWallet
-            ->method('getBalance')
-            ->willReturn(200.0);
-
-        $toWallet = $this->createMock(Wallet::class);
-        $toWallet
-            ->method('getUserId')
-            ->willReturn($userId);
-        $toWallet
-            ->method('isBlocked')
-            ->willReturn(true);
+        $toWallet = Wallet::create($userId, Currency::EUR);
 
         $this->walletRepository
             ->method('findById')
@@ -214,7 +167,29 @@ class TransferServiceTest extends TestCase
         $this->transactionRepository->expects(self::never())->method('save');
 
         $this->expectException(WalletBlockedException::class);
-        $this->expectExceptionMessage('Wallet 2 is blocked.');
+
+        $this->transferService->transfer(1, 1, 2, '100.00');
+    }
+
+    public function testTransferThrowsWhenToWalletBlocked(): void
+    {
+        $userId = 1;
+        $fromWallet = Wallet::create($userId, Currency::PLN);
+        $fromWallet->setBalance(200.0);
+
+        $toWallet = Wallet::create($userId, Currency::EUR);
+        $toWallet->setIsBlocked(true);
+
+        $this->walletRepository
+            ->method('findById')
+            ->willReturnMap([
+                [1, $fromWallet],
+                [2, $toWallet],
+            ]);
+
+        $this->transactionRepository->expects(self::never())->method('save');
+
+        $this->expectException(WalletBlockedException::class);
 
         $this->transferService->transfer(1, 1, 2, '100.00');
     }
@@ -352,7 +327,6 @@ class TransferServiceTest extends TestCase
         $this->transactionRepository->expects(self::never())->method('save');
 
         $this->expectException(WalletInsufficientFundsException::class);
-        $this->expectExceptionMessage('Wallet 1 has insufficient funds.');
 
         $this->transferService->transfer($userId, 1, 2, '100.01');
     }

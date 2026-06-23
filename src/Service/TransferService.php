@@ -32,19 +32,10 @@ readonly class TransferService
         if (null === $fromWallet || $fromWallet->getUserId() !== $userId) {
             throw new WalletNotFoundException($fromWalletId);
         }
-        if ($fromWallet->isBlocked()) {
-            throw new WalletBlockedException($fromWalletId);
-        }
-        if ($fromWallet->getBalance() < (float) $fromAmount) {
-            throw new WalletInsufficientFundsException($fromWalletId);
-        }
 
         $toWallet = $this->walletRepository->findById($toWalletId);
         if (null === $toWallet || $toWallet->getUserId() !== $userId) {
             throw new WalletNotFoundException($toWalletId);
-        }
-        if ($toWallet->isBlocked()) {
-            throw new WalletBlockedException($toWalletId);
         }
 
         $fromCurrency = $fromWallet->getCurrency();
@@ -57,8 +48,8 @@ readonly class TransferService
 
         $toAmountFormatted = number_format($toAmount, 4, '.', '');
 
-        $fromWallet->setBalance($fromWallet->getBalance() - (float) $fromAmount);
-        $toWallet->setBalance($toWallet->getBalance() + (float) $toAmountFormatted);
+        $fromWallet->debit((float) $fromAmount);
+        $toWallet->credit((float) $toAmountFormatted);
 
         $this->walletRepository->save($fromWallet);
         $this->walletRepository->save($toWallet);

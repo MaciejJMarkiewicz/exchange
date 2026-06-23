@@ -30,8 +30,7 @@ readonly class DepositService
             throw new WalletBlockedException($walletId);
         }
 
-        $wallet->setBalance($wallet->getBalance() + (float) $amount);
-        $wallet->setLastActivityAt(new DateTimeImmutable());
+        $wallet->credit((float) $amount);
         $this->walletRepository->save($wallet);
 
         return $wallet;
