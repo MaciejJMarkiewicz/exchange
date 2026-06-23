@@ -49,10 +49,7 @@ readonly class TransferService
         $toAmountFormatted = number_format($toAmount, 4, '.', '');
 
         $fromWallet->debit((float) $fromAmount);
-        $toWallet->credit((float) $toAmountFormatted);
-
         $this->walletRepository->save($fromWallet);
-        $this->walletRepository->save($toWallet);
 
         $antiFraudExchangeRate = $this->exchangeRateService->getExchangeRateBetween($fromCurrency, Currency::EUR);
         $antiFraudAmount = (float) $fromAmount * $antiFraudExchangeRate;

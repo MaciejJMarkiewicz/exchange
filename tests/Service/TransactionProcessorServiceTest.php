@@ -35,7 +35,6 @@ class TransactionProcessorServiceTest extends TestCase
     public function testCompleteUpdatesWalletBalancesAndSetsCompletedStatus(): void
     {
         $fromWallet = Wallet::create(1, Currency::PLN);
-        $fromWallet->setBalance(500.0);
 
         $toWallet = Wallet::create(1, Currency::EUR);
         $toWallet->setBalance(100.0);
@@ -50,9 +49,9 @@ class TransactionProcessorServiceTest extends TestCase
             ]);
 
         $this->walletRepository
-            ->expects(self::exactly(2))
+            ->expects(self::once())
             ->method('save')
-            ->with($this->isInstanceOf(Wallet::class));
+            ->with(self::identicalTo($toWallet));
 
         $this->transactionRepository
             ->expects(self::once())
@@ -61,9 +60,7 @@ class TransactionProcessorServiceTest extends TestCase
 
         $this->transactionProcessorService->complete($transaction);
 
-        self::assertSame(400.0, $fromWallet->getBalance());
         self::assertSame(125.0, $toWallet->getBalance());
-        self::assertNotNull($fromWallet->getLastActivityAt());
         self::assertNotNull($toWallet->getLastActivityAt());
         self::assertSame(TransactionStatus::COMPLETED, $transaction->getStatus());
         self::assertNull($transaction->getAntiFraudCheckedAt());
@@ -91,8 +88,29 @@ class TransactionProcessorServiceTest extends TestCase
         self::assertNotNull($transaction->getAntiFraudCheckedAt());
     }
 
-    public function testCompleteRejectsWhenFromWalletNotFound(): void
+    public function testCompleteTransactionWhenFromWalletNotFound(): void
     {
+        $toWallet = Wallet::create(1, Currency::EUR);
+        $transaction = $this->makeTransaction(requiresAntiFraudCheck: false);
+
+        $this->walletRepository
+            ->method('findById')
+            ->willReturnMap([
+                [1, null],
+                [2, $toWallet],
+            ]);
+
+        $this->walletRepository
+            ->expects(self::once())
+            ->method('save')
+            ->with(self::identicalTo($toWallet));
+
+        $this->transactionProcessorService->complete($transaction);
+
+        self::assertSame(25.00, $toWallet->getBalance());
+    }
+
+    public function testRejectSetsFailedRefundStatusWhenFromWalletNotFound(){
         $transaction = $this->makeTransaction(requiresAntiFraudCheck: false);
 
         $this->walletRepository
@@ -102,17 +120,33 @@ class TransactionProcessorServiceTest extends TestCase
                 [2, Wallet::create(1, Currency::EUR)],
             ]);
 
-        $this->walletRepository->expects(self::never())->method('save');
+        $this->transactionProcessorService->reject($transaction);
 
-        $this->transactionProcessorService->complete($transaction);
+        self::assertSame(TransactionStatus::FAILED_REFUND, $transaction->getStatus());
+    }
 
-        self::assertSame(TransactionStatus::REJECTED, $transaction->getStatus());
+    public function testRejectSetsFailedRefundStatusWhenFromWalletBlocked(){
+        $transaction = $this->makeTransaction(requiresAntiFraudCheck: false);
+
+        $fromWallet = Wallet::create(1, Currency::PLN);
+        $fromWallet->setIsBlocked(true);
+
+        $toWallet = Wallet::create(1, Currency::EUR);
+        $this->walletRepository
+            ->method('findById')
+            ->willReturnMap([
+                [1, $fromWallet],
+                [2, $toWallet],
+            ]);
+
+        $this->transactionProcessorService->reject($transaction);
+
+        self::assertSame(TransactionStatus::FAILED_REFUND, $transaction->getStatus());
     }
 
     public function testCompleteRejectsWhenToWalletNotFound(): void
     {
         $fromWallet = Wallet::create(1, Currency::PLN);
-        $fromWallet->setBalance(500.0);
 
         $transaction = $this->makeTransaction(requiresAntiFraudCheck: false);
 
@@ -123,7 +157,35 @@ class TransactionProcessorServiceTest extends TestCase
                 [2, null],
             ]);
 
-        $this->walletRepository->expects(self::never())->method('save');
+        $this->walletRepository
+            ->expects(self::once())
+            ->method('save')
+            ->with(self::identicalTo($fromWallet));
+
+        $this->transactionProcessorService->complete($transaction);
+
+        self::assertSame(TransactionStatus::REJECTED, $transaction->getStatus());
+    }
+
+    public function testCompleteRejectsWhenToWalletBlocked(): void
+    {
+        $fromWallet = Wallet::create(1, Currency::PLN);
+        $toWallet = Wallet::create(1, Currency::EUR);
+        $toWallet->setIsBlocked(true);
+
+        $transaction = $this->makeTransaction(requiresAntiFraudCheck: false);
+
+        $this->walletRepository
+            ->method('findById')
+            ->willReturnMap([
+                [1, $fromWallet],
+                [2, $toWallet],
+            ]);
+
+        $this->walletRepository
+            ->expects(self::once())
+            ->method('save')
+            ->with(self::identicalTo($fromWallet));
 
         $this->transactionProcessorService->complete($transaction);
 
@@ -133,6 +195,13 @@ class TransactionProcessorServiceTest extends TestCase
     public function testRejectSetsRejectedStatus(): void
     {
         $transaction = $this->makeTransaction(requiresAntiFraudCheck: false);
+        $fromWallet = Wallet::create(1, Currency::PLN);
+
+        $this->walletRepository
+            ->expects($this->once())
+            ->method('findById')
+            ->with(1)
+            ->willReturn($fromWallet);
 
         $this->transactionRepository
             ->expects(self::once())
@@ -148,6 +217,13 @@ class TransactionProcessorServiceTest extends TestCase
     public function testRejectSetsAntiFraudCheckedAtWhenRequired(): void
     {
         $transaction = $this->makeTransaction(requiresAntiFraudCheck: true);
+        $fromWallet = Wallet::create(1, Currency::PLN);
+
+        $this->walletRepository
+            ->expects($this->once())
+            ->method('findById')
+            ->with(1)
+            ->willReturn($fromWallet);
 
         $this->transactionProcessorService->reject($transaction);
 

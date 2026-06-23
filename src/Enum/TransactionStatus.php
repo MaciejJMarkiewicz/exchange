@@ -10,4 +10,5 @@ enum TransactionStatus: string
     case COMPLETED = 'completed';
     case FRAUD_REVIEW = 'fraud_review';
     case REJECTED = 'rejected';
+    case FAILED_REFUND = 'failed_refund';
 }

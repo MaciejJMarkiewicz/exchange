@@ -66,10 +66,6 @@ class TransferServiceTest extends TestCase
         $toWallet
             ->method('getUserId')
             ->willReturn($userId);
-        $toWallet
-            ->expects($this->once())
-            ->method('credit')
-            ->with(249.0);
 
         $this->walletRepository
             ->expects(self::exactly(2))
@@ -92,7 +88,7 @@ class TransferServiceTest extends TestCase
             ->willReturn('1.00');
 
         $this->walletRepository
-            ->expects(self::exactly(2))
+            ->expects(self::once())
             ->method('save')
             ->with($this->isInstanceOf(Wallet::class));
 
@@ -156,29 +152,6 @@ class TransferServiceTest extends TestCase
         $fromWallet->setIsBlocked(true);
 
         $toWallet = Wallet::create($userId, Currency::EUR);
-
-        $this->walletRepository
-            ->method('findById')
-            ->willReturnMap([
-                [1, $fromWallet],
-                [2, $toWallet],
-            ]);
-
-        $this->transactionRepository->expects(self::never())->method('save');
-
-        $this->expectException(WalletBlockedException::class);
-
-        $this->transferService->transfer(1, 1, 2, '100.00');
-    }
-
-    public function testTransferThrowsWhenToWalletBlocked(): void
-    {
-        $userId = 1;
-        $fromWallet = Wallet::create($userId, Currency::PLN);
-        $fromWallet->setBalance(200.0);
-
-        $toWallet = Wallet::create($userId, Currency::EUR);
-        $toWallet->setIsBlocked(true);
 
         $this->walletRepository
             ->method('findById')
