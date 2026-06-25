@@ -6,6 +6,7 @@ namespace App\Entity;
 
 use App\Enum\Currency;
 use App\Enum\TransactionStatus;
+use BcMath\Number;
 use DateTimeImmutable;
 
 class Transaction
@@ -14,12 +15,12 @@ class Transaction
         private ?int $id,
         private readonly int $fromWalletId,
         private readonly int $toWalletId,
-        private readonly string $fromAmount,
-        private readonly string $toAmount,
+        private readonly Number $fromAmount,
+        private readonly Number $toAmount,
         private readonly Currency $fromCurrency,
         private readonly Currency $toCurrency,
-        private readonly string $spread,
-        private readonly string $exchangeRate,
+        private readonly Number $spread,
+        private readonly Number $exchangeRate,
         private TransactionStatus $status,
         private readonly bool $requiresAntiFraudCheck,
         private ?DateTimeImmutable $antiFraudCheckedAt,
@@ -30,12 +31,12 @@ class Transaction
     public static function create(
         int $fromWalletId,
         int $toWalletId,
-        string $fromAmount,
-        string $toAmount,
+        Number $fromAmount,
+        Number $toAmount,
         Currency $fromCurrency,
         Currency $toCurrency,
-        string $spread,
-        string $exchangeRate,
+        Number $spread,
+        Number $exchangeRate,
         bool $requiresAntiFraudCheck,
     ): self {
         return new self(
@@ -72,12 +73,12 @@ class Transaction
         return $this->toWalletId;
     }
 
-    public function getFromAmount(): string
+    public function getFromAmount(): Number
     {
         return $this->fromAmount;
     }
 
-    public function getToAmount(): string
+    public function getToAmount(): Number
     {
         return $this->toAmount;
     }
@@ -92,12 +93,12 @@ class Transaction
         return $this->toCurrency;
     }
 
-    public function getSpread(): string
+    public function getSpread(): Number
     {
         return $this->spread;
     }
 
-    public function getExchangeRate(): string
+    public function getExchangeRate(): Number
     {
         return $this->exchangeRate;
     }

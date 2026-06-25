@@ -7,6 +7,7 @@ namespace App\Tests\Entity;
 use App\Entity\Transaction;
 use App\Enum\Currency;
 use App\Enum\TransactionStatus;
+use BcMath\Number;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
@@ -19,12 +20,12 @@ class TransactionTest extends TestCase
         $this->assertNull($transaction->getId());
         $this->assertSame(1, $transaction->getFromWalletId());
         $this->assertSame(2, $transaction->getToWalletId());
-        $this->assertSame('100.00', $transaction->getFromAmount());
-        $this->assertSame('90.00', $transaction->getToAmount());
+        $this->assertEquals(new Number('100.00'), $transaction->getFromAmount());
+        $this->assertEquals(new Number('90.00'), $transaction->getToAmount());
         $this->assertSame(Currency::PLN, $transaction->getFromCurrency());
         $this->assertSame(Currency::EUR, $transaction->getToCurrency());
-        $this->assertSame('0.02', $transaction->getSpread());
-        $this->assertSame('0.22', $transaction->getExchangeRate());
+        $this->assertEquals(new Number('0.02'), $transaction->getSpread());
+        $this->assertEquals(new Number('0.22'), $transaction->getExchangeRate());
         $this->assertSame(TransactionStatus::PENDING, $transaction->getStatus());
         $this->assertFalse($transaction->requiresAntiFraudCheck());
         $this->assertNull($transaction->getAntiFraudCheckedAt());
@@ -75,12 +76,12 @@ class TransactionTest extends TestCase
         return Transaction::create(
             fromWalletId: 1,
             toWalletId: 2,
-            fromAmount: '100.00',
-            toAmount: '90.00',
+            fromAmount: new Number('100.00'),
+            toAmount: new Number('90.00'),
             fromCurrency: Currency::PLN,
             toCurrency: Currency::EUR,
-            spread: '0.02',
-            exchangeRate: '0.22',
+            spread: new Number('0.02'),
+            exchangeRate: new Number('0.22'),
             requiresAntiFraudCheck: $requiresAntiFraudCheck,
         );
     }
