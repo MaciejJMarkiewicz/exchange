@@ -23,7 +23,8 @@ RUN docker-php-ext-install \
     zip \
     pdo_mysql \
     mysqli \
-    gd
+    gd \
+    bcmath
 
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
