@@ -6,6 +6,7 @@ namespace App\Tests\Service;
 
 use App\Enum\Currency;
 use App\Service\SpreadService;
+use BcMath\Number;
 use Generator;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -23,65 +24,65 @@ class SpreadServiceTest extends TestCase
 
     #[DataProvider('calculateSpreadDataProvider')]
     public function testCalculateSpread(
-        float $price,
+        Number $price,
         Currency $fromCurrency,
         Currency $toCurrency,
-        string $expectedResult,
+        Number $expectedResult,
     ): void {
         $result = $this->spreadService->calculateSpread($price, $fromCurrency, $toCurrency);
 
-        self::assertSame($expectedResult, $result);
+        self::assertEquals($expectedResult, $result);
     }
 
     public static function calculateSpreadDataProvider(): Generator
     {
         yield 'USD to USD (same currency, no conversion)' => [
-            'price' => 100.0,
+            'price' => new Number('100.0'),
             'fromCurrency' => Currency::USD,
             'toCurrency' => Currency::USD,
-            'expectedResult' => '0.00',
+            'expectedResult' => new Number('0.00'),
         ];
         yield 'PLN to PLN (same currency, no conversion)' => [
-            'price' => 100.0,
+            'price' => new Number('100.0'),
             'fromCurrency' => Currency::PLN,
             'toCurrency' => Currency::PLN,
-            'expectedResult' => '0.00',
+            'expectedResult' => new Number('0.00'),
         ];
         yield 'HUF to HUF (same currency, no conversion)' => [
-            'price' => 100.0,
+            'price' => new Number('100.0'),
             'fromCurrency' => Currency::HUF,
             'toCurrency' => Currency::HUF,
-            'expectedResult' => '0.00',
+            'expectedResult' => new Number('0.00'),
         ];
         yield 'USD to EUR' => [
-            'price' => 100.0,
+            'price' => new Number('100.0'),
             'fromCurrency' => Currency::USD,
             'toCurrency' => Currency::EUR,
-            'expectedResult' => '0.51',
+            'expectedResult' => new Number('0.5128205100'),
         ];
         yield 'GBP to CHF' => [
-            'price' => 100.0,
+            'price' => new Number('100.0'),
             'fromCurrency' => Currency::GBP,
             'toCurrency' => Currency::CHF,
-            'expectedResult' => '0.61',
+            'expectedResult' => new Number('0.6060606000'),
         ];
         yield 'HUF to JPY' => [
-            'price' => 100.0,
+            'price' => new Number('100.0'),
             'fromCurrency' => Currency::HUF,
             'toCurrency' => Currency::JPY,
-            'expectedResult' => '0.87',
+            'expectedResult' => new Number('0.8695652100'),
         ];
         yield 'HUF to PLN' => [
-            'price' => 50.0,
+            'price' => new Number('50.0'),
             'fromCurrency' => Currency::HUF,
             'toCurrency' => Currency::PLN,
-            'expectedResult' => '0.53',
+            'expectedResult' => new Number('0.5263157850'),
         ];
         yield 'USD to EUR with higher price' => [
-            'price' => 200.0,
+            'price' => new Number('200.0'),
             'fromCurrency' => Currency::USD,
             'toCurrency' => Currency::EUR,
-            'expectedResult' => '1.03',
+            'expectedResult' => new Number('1.0256410200'),
         ];
     }
 }
