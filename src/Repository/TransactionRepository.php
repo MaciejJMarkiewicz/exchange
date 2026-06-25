@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Entity\Transaction;
 use App\Enum\Currency;
 use App\Enum\TransactionStatus;
+use BcMath\Number;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Connection;
@@ -99,12 +100,12 @@ readonly class TransactionRepository implements TransactionRepositoryInterface
             id: (int) $row['id'],
             fromWalletId: (int) $row['from_wallet_id'],
             toWalletId: (int) $row['to_wallet_id'],
-            fromAmount: (string) $row['from_amount'],
-            toAmount: (string) $row['to_amount'],
+            fromAmount: new Number((string) $row['from_amount']),
+            toAmount: new Number((string) $row['to_amount']),
             fromCurrency: Currency::from($row['from_currency']),
             toCurrency: Currency::from($row['to_currency']),
-            spread: (string) $row['spread'],
-            exchangeRate: (string) $row['exchange_rate'],
+            spread: new Number((string) $row['spread']),
+            exchangeRate: new Number((string) $row['exchange_rate']),
             status: TransactionStatus::from($row['status']),
             requiresAntiFraudCheck: (bool) $row['requires_anti_fraud_check'],
             antiFraudCheckedAt: null !== $row['anti_fraud_checked_at']
@@ -143,12 +144,12 @@ readonly class TransactionRepository implements TransactionRepositoryInterface
             [
                 'from_wallet_id' => $transaction->getFromWalletId(),
                 'to_wallet_id' => $transaction->getToWalletId(),
-                'from_amount' => $transaction->getFromAmount(),
-                'to_amount' => $transaction->getToAmount(),
+                'from_amount' => $transaction->getFromAmount()->value,
+                'to_amount' => $transaction->getToAmount()->value,
                 'from_currency' => $transaction->getFromCurrency()->value,
                 'to_currency' => $transaction->getToCurrency()->value,
-                'spread' => $transaction->getSpread(),
-                'exchange_rate' => $transaction->getExchangeRate(),
+                'spread' => $transaction->getSpread()->value,
+                'exchange_rate' => $transaction->getExchangeRate()->value,
                 'status' => $transaction->getStatus()->value,
                 'requires_anti_fraud_check' => (int) $transaction->requiresAntiFraudCheck(),
                 'anti_fraud_checked_at' => $transaction->getAntiFraudCheckedAt()
