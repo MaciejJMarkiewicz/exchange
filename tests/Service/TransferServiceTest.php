@@ -16,6 +16,7 @@ use App\Repository\WalletRepositoryInterface;
 use App\Service\ExchangeRateService;
 use App\Service\SpreadService;
 use App\Service\TransferService;
+use BcMath\Number;
 use Generator;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -58,7 +59,7 @@ class TransferServiceTest extends TestCase
         $fromWallet
             ->expects($this->once())
             ->method('debit')
-            ->with(1000.0);
+            ->with(new Number('1000.0'));
         $toWallet = $this->createMock(Wallet::class);
         $toWallet
             ->method('getCurrency')
@@ -79,13 +80,13 @@ class TransferServiceTest extends TestCase
             ->expects(self::exactly(2))
             ->method('getExchangeRateBetween')
             ->with(Currency::PLN, Currency::EUR)
-            ->willReturn(0.25);
+            ->willReturn(new Number('0.25'));
 
         $this->spreadService
             ->expects(self::once())
             ->method('calculateSpread')
-            ->with(250.0, Currency::PLN, Currency::EUR)
-            ->willReturn('1.00');
+            ->with(self::equalTo(new Number('250.0')), Currency::PLN, Currency::EUR)
+            ->willReturn(new Number('1.00'));
 
         $this->walletRepository
             ->expects(self::once())
@@ -97,14 +98,14 @@ class TransferServiceTest extends TestCase
             ->method('save')
             ->with($this->isInstanceOf(Transaction::class));
 
-        $transaction = $this->transferService->transfer($userId, 1, 2, '1000.00');
+        $transaction = $this->transferService->transfer($userId, 1, 2, new Number('1000.00'));
 
         self::assertSame(TransactionStatus::PENDING, $transaction->getStatus());
         self::assertFalse($transaction->requiresAntiFraudCheck());
-        self::assertSame('1000.00', $transaction->getFromAmount());
-        self::assertSame('249.0000', $transaction->getToAmount());
-        self::assertSame('0.250000', $transaction->getExchangeRate());
-        self::assertSame('1.00', $transaction->getSpread());
+        self::assertEquals(new Number('1000.00'), $transaction->getFromAmount());
+        self::assertEquals(new Number('249.0000'), $transaction->getToAmount());
+        self::assertEquals(new Number('0.250000'), $transaction->getExchangeRate());
+        self::assertEquals(new Number('1.00'), $transaction->getSpread());
         self::assertSame(Currency::PLN, $transaction->getFromCurrency());
         self::assertSame(Currency::EUR, $transaction->getToCurrency());
     }
@@ -122,13 +123,13 @@ class TransferServiceTest extends TestCase
         $this->expectException(WalletNotFoundException::class);
         $this->expectExceptionMessage('Wallet 99 not found.');
 
-        $this->transferService->transfer(1, 99, 2, '100.00');
+        $this->transferService->transfer(1, 99, 2, new Number('100.00'));
     }
 
     public function testTransferThrowsWhenToWalletNotFound(): void
     {
         $fromWallet = Wallet::create(1, Currency::PLN);
-        $fromWallet->setBalance(200.0);
+        $fromWallet->setBalance(new Number('200.0'));
 
         $this->walletRepository
             ->method('findById')
@@ -142,7 +143,7 @@ class TransferServiceTest extends TestCase
         $this->expectException(WalletNotFoundException::class);
         $this->expectExceptionMessage('Wallet 99 not found.');
 
-        $this->transferService->transfer(1, 1, 99, '100.00');
+        $this->transferService->transfer(1, 1, 99, new Number('100.00'));
     }
 
     public function testTransferThrowsWhenFromWalletBlocked(): void
@@ -160,11 +161,19 @@ class TransferServiceTest extends TestCase
                 [2, $toWallet],
             ]);
 
+        $this->exchangeRateService
+            ->method('getExchangeRateBetween')
+            ->willReturn(new Number('0.25'));
+
+        $this->spreadService
+            ->method('calculateSpread')
+            ->willReturn(new Number('1.00'));
+
         $this->transactionRepository->expects(self::never())->method('save');
 
         $this->expectException(WalletBlockedException::class);
 
-        $this->transferService->transfer(1, 1, 2, '100.00');
+        $this->transferService->transfer(1, 1, 2, new Number('100.00'));
     }
 
     public function testTransferThrowsWhenFromWalletBelongsToOtherUser(): void
@@ -182,13 +191,13 @@ class TransferServiceTest extends TestCase
         $this->expectException(WalletNotFoundException::class);
         $this->expectExceptionMessage('Wallet 1 not found.');
 
-        $this->transferService->transfer(1, 1, 2, '100.00');
+        $this->transferService->transfer(1, 1, 2, new Number('100.00'));
     }
 
     public function testTransferThrowsWhenToWalletBelongsToOtherUser(): void
     {
         $fromWallet = Wallet::create(1, Currency::PLN);
-        $fromWallet->setBalance(200.0);
+        $fromWallet->setBalance(new Number('200.0'));
         $toWallet = Wallet::create(2, Currency::EUR);
 
         $this->walletRepository
@@ -203,13 +212,13 @@ class TransferServiceTest extends TestCase
         $this->expectException(WalletNotFoundException::class);
         $this->expectExceptionMessage('Wallet 2 not found.');
 
-        $this->transferService->transfer(1, 1, 2, '100.00');
+        $this->transferService->transfer(1, 1, 2, new Number('100.00'));
     }
     #[DataProvider('antiFraudDataProvider')]
     public function testAntiFraudCheckThresholds(
-        string $fromAmount,
+        Number $fromAmount,
         Currency $fromCurrency,
-        float $exchangeRate,
+        Number $exchangeRate,
         bool $expectedResult,
     ): void
     {
@@ -220,7 +229,7 @@ class TransferServiceTest extends TestCase
             ->willReturn($fromCurrency);
         $fromWallet
             ->method('getBalance')
-            ->willReturn(100000.0);
+            ->willReturn(new Number('100000.0'));
         $fromWallet
             ->method('getUserId')
             ->willReturn($userId);
@@ -231,7 +240,7 @@ class TransferServiceTest extends TestCase
             ->willReturn(Currency::USD);
         $toWallet
             ->method('getBalance')
-            ->willReturn(100.0);
+            ->willReturn(new Number('100.0'));
         $toWallet
             ->method('getUserId')
             ->willReturn($userId);
@@ -246,9 +255,13 @@ class TransferServiceTest extends TestCase
         $this->exchangeRateService
             ->method('getExchangeRateBetween')
             ->willReturnMap([
-                [$fromCurrency, Currency::USD, 1.0],
+                [$fromCurrency, Currency::USD, new Number('1.0')],
                 [$fromCurrency, Currency::EUR, $exchangeRate],
             ]);
+
+        $this->spreadService
+            ->method('calculateSpread')
+            ->willReturn(new Number('1.00'));
 
         $transaction = $this->transferService->transfer($userId, 1, 2, $fromAmount);
 
@@ -258,27 +271,27 @@ class TransferServiceTest extends TestCase
     public static function antiFraudDataProvider(): Generator
     {
         yield 'just under limit in EUR' => [
-            'fromAmount' => '14999.99',
+            'fromAmount' => new Number('14999.99'),
             'fromCurrency' => Currency::EUR,
-            'exchangeRate' => 1.0,
+            'exchangeRate' => new Number('1.0'),
             'expectedResult' => false,
         ];
         yield 'exactly limit in EUR' => [
-            'fromAmount' => '15000.00',
+            'fromAmount' => new Number('15000.00'),
             'fromCurrency' => Currency::EUR,
-            'exchangeRate' => 1.0,
+            'exchangeRate' => new Number('1.0'),
             'expectedResult' => false,
         ];
         yield 'just over limit in EUR' => [
-            'fromAmount' => '15000.01',
+            'fromAmount' => new Number('15000.01'),
             'fromCurrency' => Currency::EUR,
-            'exchangeRate' => 1.0,
+            'exchangeRate' => new Number('1.0'),
             'expectedResult' => true,
         ];
         yield 'under limit in CHF but over limit in EUR' => [
-            'fromAmount' => '14000.00',
+            'fromAmount' => new Number('14000.00'),
             'fromCurrency' => Currency::CHF,
-            'exchangeRate' => 2.0,
+            'exchangeRate' => new Number('2.0'),
             'expectedResult' => true,
         ];
     }
@@ -286,7 +299,7 @@ class TransferServiceTest extends TestCase
     public function testTransferThrowsWhenAmountExceedsBalance(): void {
         $userId = 1;
         $fromWallet = Wallet::create($userId, Currency::PLN);
-        $fromWallet->setBalance(100.00);
+        $fromWallet->setBalance(new Number('100.00'));
 
         $toWallet = Wallet::create($userId, Currency::EUR);
 
@@ -297,10 +310,18 @@ class TransferServiceTest extends TestCase
                 [2, $toWallet],
             ]);
 
+        $this->exchangeRateService
+            ->method('getExchangeRateBetween')
+            ->willReturn(new Number('0.25'));
+
+        $this->spreadService
+            ->method('calculateSpread')
+            ->willReturn(new Number('1.00'));
+
         $this->transactionRepository->expects(self::never())->method('save');
 
         $this->expectException(WalletInsufficientFundsException::class);
 
-        $this->transferService->transfer($userId, 1, 2, '100.01');
+        $this->transferService->transfer($userId, 1, 2, new Number('100.01'));
     }
 }

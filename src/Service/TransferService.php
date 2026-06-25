@@ -6,14 +6,14 @@ namespace App\Service;
 
 use App\Entity\Transaction;
 use App\Enum\Currency;
-use App\Exception\WalletBlockedException;
-use App\Exception\WalletInsufficientFundsException;
 use App\Exception\WalletNotFoundException;
 use App\Repository\TransactionRepositoryInterface;
 use App\Repository\WalletRepositoryInterface;
+use BcMath\Number;
 
 readonly class TransferService
 {
+    private const int SCALE = 10;
     public function __construct(
         private WalletRepositoryInterface $walletRepository,
         private TransactionRepositoryInterface $transactionRepository,
@@ -26,7 +26,7 @@ readonly class TransferService
         int $userId,
         int $fromWalletId,
         int $toWalletId,
-        string $fromAmount,
+        Number $fromAmount,
     ): Transaction {
         $fromWallet = $this->walletRepository->findById($fromWalletId);
         if (null === $fromWallet || $fromWallet->getUserId() !== $userId) {
@@ -42,28 +42,27 @@ readonly class TransferService
         $toCurrency = $toWallet->getCurrency();
 
         $exchangeRate = $this->exchangeRateService->getExchangeRateBetween($fromCurrency, $toCurrency);
-        $rawToAmount = (float) $fromAmount * $exchangeRate;
+        $rawToAmount = $fromAmount->mul($exchangeRate, self::SCALE);
         $spread = $this->spreadService->calculateSpread($rawToAmount, $fromCurrency, $toCurrency);
-        $toAmount = $rawToAmount - (float) $spread;
+        $toAmount = $rawToAmount - $spread;
 
-        $toAmountFormatted = number_format($toAmount, 4, '.', '');
-
-        $fromWallet->debit((float) $fromAmount);
+        $fromWallet->debit($fromAmount);
         $this->walletRepository->save($fromWallet);
 
         $antiFraudExchangeRate = $this->exchangeRateService->getExchangeRateBetween($fromCurrency, Currency::EUR);
-        $antiFraudAmount = (float) $fromAmount * $antiFraudExchangeRate;
+        $antiFraudAmount = $fromAmount->mul($antiFraudExchangeRate, self::SCALE);
+        $requiresAntiFraudCheck = $antiFraudAmount->compare(new Number('15000'), self::SCALE) > 0;
 
         $transaction = Transaction::create(
             fromWalletId: $fromWalletId,
             toWalletId: $toWalletId,
             fromAmount: $fromAmount,
-            toAmount: $toAmountFormatted,
+            toAmount: $toAmount,
             fromCurrency: $fromCurrency,
             toCurrency: $toCurrency,
             spread: $spread,
-            exchangeRate: number_format($exchangeRate, 6, '.', ''),
-            requiresAntiFraudCheck: $antiFraudAmount > 15_000,
+            exchangeRate: $exchangeRate,
+            requiresAntiFraudCheck: $requiresAntiFraudCheck,
         );
 
         $this->transactionRepository->save($transaction);
