@@ -8,6 +8,7 @@ use App\Dto\TransactionResponse;
 use App\Entity\Transaction;
 use App\Enum\Currency;
 use App\Enum\TransactionStatus;
+use BcMath\Number;
 use DateTimeImmutable;
 use DateTimeInterface;
 use PHPUnit\Framework\TestCase;
@@ -20,12 +21,12 @@ class TransactionResponseTest extends TestCase
             id: 7,
             fromWalletId: 1,
             toWalletId: 2,
-            fromAmount: '100.0000',
-            toAmount: '25.1234',
+            fromAmount: new Number('100.0000'),
+            toAmount: new Number('25.1234'),
             fromCurrency: Currency::PLN,
             toCurrency: Currency::EUR,
-            spread: '0.1260',
-            exchangeRate: '0.250000',
+            spread: new Number('0.1260'),
+            exchangeRate: new Number('0.250000'),
             status: $status,
             requiresAntiFraudCheck: false,
             antiFraudCheckedAt: null,
@@ -66,12 +67,12 @@ class TransactionResponseTest extends TestCase
             id: null,
             fromWalletId: 3,
             toWalletId: 4,
-            fromAmount: '50.0000',
-            toAmount: '50.0000',
+            fromAmount: new Number('50.0000'),
+            toAmount: new Number('50.0000'),
             fromCurrency: Currency::USD,
             toCurrency: Currency::USD,
-            spread: '0.0000',
-            exchangeRate: '1.000000',
+            spread: new Number('0.0000'),
+            exchangeRate: new Number('1.000000'),
             status: TransactionStatus::PENDING,
             requiresAntiFraudCheck: false,
             antiFraudCheckedAt: null,
