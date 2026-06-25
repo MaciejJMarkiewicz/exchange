@@ -12,6 +12,7 @@ use App\Repository\CompanyWalletRepositoryInterface;
 use App\Repository\TransactionRepositoryInterface;
 use App\Repository\WalletRepositoryInterface;
 use App\Service\TransactionProcessorService;
+use BcMath\Number;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 
@@ -41,7 +42,7 @@ class TransactionProcessorServiceTest extends TestCase
         $fromWallet = Wallet::create(1, Currency::PLN);
 
         $toWallet = Wallet::create(1, Currency::EUR);
-        $toWallet->setBalance(100.0);
+        $toWallet->setBalance(new Number('100.0'));
 
         $transaction = $this->makeTransaction(requiresAntiFraudCheck: false);
 
@@ -65,11 +66,11 @@ class TransactionProcessorServiceTest extends TestCase
         $this->companyWalletRepository
             ->expects(self::once())
             ->method('addToBalance')
-            ->with(Currency::EUR, 0.5);
+            ->with(Currency::EUR, new Number('0.5'));
 
         $this->transactionProcessorService->complete($transaction);
 
-        self::assertSame(125.0, $toWallet->getBalance());
+        self::assertEquals(new Number('125.0'), $toWallet->getBalance());
         self::assertNotNull($toWallet->getLastActivityAt());
         self::assertSame(TransactionStatus::COMPLETED, $transaction->getStatus());
         self::assertNull($transaction->getAntiFraudCheckedAt());
@@ -78,7 +79,7 @@ class TransactionProcessorServiceTest extends TestCase
     public function testCompleteSetsAntiFraudCheckedAtWhenRequired(): void
     {
         $fromWallet = Wallet::create(1, Currency::PLN);
-        $fromWallet->setBalance(500.0);
+        $fromWallet->setBalance(new Number('500.0'));
 
         $toWallet = Wallet::create(1, Currency::EUR);
 
@@ -94,7 +95,7 @@ class TransactionProcessorServiceTest extends TestCase
         $this->companyWalletRepository
             ->expects(self::once())
             ->method('addToBalance')
-            ->with(Currency::EUR, 0.5);
+            ->with(Currency::EUR, new Number('0.5'));
 
         $this->transactionProcessorService->complete($transaction);
 
@@ -122,11 +123,11 @@ class TransactionProcessorServiceTest extends TestCase
         $this->companyWalletRepository
             ->expects(self::once())
             ->method('addToBalance')
-            ->with(Currency::EUR, 0.5);
+            ->with(Currency::EUR, new Number('0.5'));
 
         $this->transactionProcessorService->complete($transaction);
 
-        self::assertSame(25.00, $toWallet->getBalance());
+        self::assertEquals(new Number('25.00'), $toWallet->getBalance());
     }
 
     public function testRejectSetsFailedRefundStatusWhenFromWalletNotFound(){
@@ -279,12 +280,12 @@ class TransactionProcessorServiceTest extends TestCase
         return Transaction::create(
             fromWalletId: 1,
             toWalletId: 2,
-            fromAmount: '100.0000',
-            toAmount: '25.0000',
+            fromAmount: new Number('100.0000'),
+            toAmount: new Number('25.0000'),
             fromCurrency: Currency::PLN,
             toCurrency: Currency::EUR,
-            spread: '0.5000',
-            exchangeRate: '0.250000',
+            spread: new Number('0.5000'),
+            exchangeRate: new Number('0.250000'),
             requiresAntiFraudCheck: $requiresAntiFraudCheck,
         );
     }

@@ -30,7 +30,7 @@ final readonly class TransactionProcessorService
                 throw new WalletNotFoundException($transaction->getToWalletId());
             }
 
-            $toWallet->credit((float) $transaction->getToAmount());
+            $toWallet->credit($transaction->getToAmount());
             $this->walletRepository->save($toWallet);
 
             $this->companyWalletRepository->addToBalance($transaction->getToCurrency(), $transaction->getSpread());
@@ -56,7 +56,7 @@ final readonly class TransactionProcessorService
                 throw new WalletNotFoundException($transaction->getFromWalletId());
             }
 
-            $fromWallet->credit((float) $transaction->getFromAmount());
+            $fromWallet->credit($transaction->getFromAmount());
             $this->walletRepository->save($fromWallet);
             $transaction->setStatus(TransactionStatus::REJECTED);
 
