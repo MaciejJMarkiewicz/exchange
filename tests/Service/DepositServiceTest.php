@@ -10,6 +10,7 @@ use App\Exception\WalletBlockedException;
 use App\Exception\WalletNotFoundException;
 use App\Repository\WalletRepositoryInterface;
 use App\Service\DepositService;
+use BcMath\Number;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 
@@ -41,9 +42,9 @@ class DepositServiceTest extends TestCase
             ->method('save')
             ->with($wallet);
 
-        $result = $this->depositService->deposit($userId, 1, '500.00');
+        $result = $this->depositService->deposit($userId, 1, new Number('500.00'));
 
-        self::assertSame(500.0, $result->getBalance());
+        self::assertEquals(new Number('500.0'), $result->getBalance());
         self::assertNotNull($result->getLastActivityAt());
     }
 
@@ -51,15 +52,15 @@ class DepositServiceTest extends TestCase
     {
         $userId = 1;
         $wallet = Wallet::create($userId, Currency::EUR);
-        $wallet->setBalance(200.0);
+        $wallet->setBalance(new Number('200.0'));
 
         $this->walletRepository
             ->method('findById')
             ->willReturn($wallet);
 
-        $this->depositService->deposit($userId, 1, '300.00');
+        $this->depositService->deposit($userId, 1, new Number('300.00'));
 
-        self::assertSame(500.0, $wallet->getBalance());
+        self::assertEquals(new Number('500.0'), $wallet->getBalance());
     }
 
     public function testDepositThrowsWhenWalletNotFound(): void
@@ -75,7 +76,7 @@ class DepositServiceTest extends TestCase
         $this->expectException(WalletNotFoundException::class);
         $this->expectExceptionMessage('Wallet 99 not found.');
 
-        $this->depositService->deposit(1, 99, '100.00');
+        $this->depositService->deposit(1, 99, new Number('100.00'));
     }
 
     public function testDepositThrowsWhenWalletBelongsToOtherUser(): void
@@ -93,7 +94,7 @@ class DepositServiceTest extends TestCase
         $this->expectException(WalletNotFoundException::class);
         $this->expectExceptionMessage('Wallet 1 not found.');
 
-        $this->depositService->deposit(1, 1, '100.00');
+        $this->depositService->deposit(1, 1, new Number('100.00'));
     }
 
     public function testDepositThrowsWhenWalletIsBlocked(): void
@@ -113,6 +114,6 @@ class DepositServiceTest extends TestCase
         $this->expectException(WalletBlockedException::class);
         $this->expectExceptionMessage('Wallet 1 is blocked.');
 
-        $this->depositService->deposit($userId, 1, '100.00');
+        $this->depositService->deposit($userId, 1, new Number('100.00'));
     }
 }
