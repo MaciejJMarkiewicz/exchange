@@ -7,6 +7,7 @@ namespace App\Tests\Entity;
 use App\Entity\Wallet;
 use App\Enum\Currency;
 use App\Exception\WalletInsufficientFundsException;
+use BcMath\Number;
 use DateTimeImmutable;
 use Generator;
 use InvalidArgumentException;
@@ -22,17 +23,18 @@ class WalletTest extends TestCase
         $this->assertNull($wallet->getId());
         $this->assertSame(5, $wallet->getUserId());
         $this->assertSame(Currency::EUR, $wallet->getCurrency());
-        $this->assertSame(0.0, $wallet->getBalance());
+        $this->assertEquals(new Number('0.0'), $wallet->getBalance());
         $this->assertFalse($wallet->isBlocked());
         $this->assertNull($wallet->getLastActivityAt());
     }
 
     public function testSetBalance(): void
     {
+        $balance = new Number('150.50');
         $wallet = Wallet::create(userId: 1, currency: Currency::PLN);
-        $wallet->setBalance(150.50);
+        $wallet->setBalance($balance);
 
-        $this->assertSame(150.50, $wallet->getBalance());
+        $this->assertEquals($balance, $wallet->getBalance());
     }
 
     public function testSetIsBlocked(): void
@@ -61,22 +63,52 @@ class WalletTest extends TestCase
         $this->assertNull($wallet->getLastActivityAt());
     }
 
-    public function testCredit(): void
+    #[DataProvider('validAmountCreditDataProvider')]
+    public function testCredit(
+        Number $balance,
+        Number $credit,
+        Number $expectedBalance,
+    ): void
     {
         $wallet = Wallet::create(userId: 1, currency: Currency::PLN);
+        $wallet->setBalance($balance);
 
         $before = new DateTimeImmutable();
-        $wallet->credit(100.0);
+        $wallet->credit($credit);
         $after = new DateTimeImmutable();
 
-        $this->assertSame(100.0, $wallet->getBalance());
+        $this->assertEquals($expectedBalance, $wallet->getBalance());
         $this->assertGreaterThanOrEqual($before, $wallet->getLastActivityAt());
         $this->assertLessThanOrEqual($after, $wallet->getLastActivityAt());
     }
 
+    public static function validAmountCreditDataProvider(): Generator
+    {
+        yield 'standard' => [
+            'balance' => new Number('100.0000000000'),
+            'credit' => new Number('100.0000000000'),
+            'expectedBalance' => new Number('200.0000000000'),
+        ];
+        yield 'credit to empty wallet' => [
+            'balance' => new Number('0.0000000000'),
+            'credit' => new Number('50.0000000000'),
+            'expectedBalance' => new Number('50.0000000000'),
+        ];
+        yield 'minimal credit' => [
+            'balance' => new Number('100000000.0000000000'),
+            'credit' => new Number('0.0000000001'),
+            'expectedBalance' => new Number('100000000.0000000001'),
+        ];
+        yield 'minimal balance with big credit' => [
+            'balance' => new Number('0.0000000001'),
+            'credit' => new Number('100000000.0000000000'),
+            'expectedBalance' => new Number('100000000.0000000001'),
+        ];
+    }
+
     #[DataProvider('invalidAmountDataProvider')]
     public function testCreditWithInvalidAmount(
-        float $amount
+        Number $amount
     ): void
     {
         $wallet = Wallet::create(userId: 1, currency: Currency::PLN);
@@ -87,23 +119,52 @@ class WalletTest extends TestCase
         $wallet->credit($amount);
     }
 
-    public function testDebit(): void
+    #[DataProvider('validAmountDebitDataProvider')]
+    public function testDebit(
+        Number $balance,
+        Number $debit,
+        Number $expectedBalance,
+    ): void
     {
         $wallet = Wallet::create(userId: 1, currency: Currency::PLN);
-        $wallet->setBalance(100.0);
+        $wallet->setBalance($balance);
 
         $before = new DateTimeImmutable();
-        $wallet->debit(0.01);
+        $wallet->debit($debit);
         $after = new DateTimeImmutable();
 
-        $this->assertSame(99.99, $wallet->getBalance());
+        $this->assertEquals($expectedBalance, $wallet->getBalance());
         $this->assertGreaterThanOrEqual($before, $wallet->getLastActivityAt());
         $this->assertLessThanOrEqual($after, $wallet->getLastActivityAt());
     }
 
+    public static function validAmountDebitDataProvider(): Generator
+    {
+        yield 'minimal amount' => [
+            'balance' => new Number('10.0000000000'),
+            'debit' => new Number('0.0000000001'),
+            'expectedBalance' => new Number('9.9999999999'),
+        ];
+        yield 'whole balance' => [
+            'balance' => new Number('100.0000000000'),
+            'debit' => new Number('100.0000000000'),
+            'expectedBalance' => new Number('0.0000000000'),
+        ];
+        yield 'big balance with big debit' => [
+            'balance' => new Number('100000000.0000000001'),
+            'debit' => new Number('100000000.0000000000'),
+            'expectedBalance' => new Number('0.0000000001'),
+        ];
+        yield 'big balance with minimal debit' => [
+            'balance' => new Number('100000000.0000000001'),
+            'debit' => new Number('0.0000000001'),
+            'expectedBalance' => new Number('100000000.0000000000'),
+        ];
+    }
+
     #[DataProvider('invalidAmountDataProvider')]
     public function testDebitWithInvalidAmount(
-        float $amount
+        Number $amount
     ): void
     {
         $wallet = Wallet::create(userId: 1, currency: Currency::PLN);
@@ -116,17 +177,33 @@ class WalletTest extends TestCase
 
     public static function invalidAmountDataProvider(): Generator
     {
-        yield 'zero amount' => ['amount' => 0.00];
-        yield 'negative amount' => ['amount' => -0.01];
+        yield 'zero amount' => ['amount' => new Number('0.0000000000')];
+        yield 'negative amount' => ['amount' => new Number('-0.0000000001')];
     }
 
-    public function testDebitThrowsWhenInsufficientFunds(): void
+    #[DataProvider('insufficientAmountDataProvider')]
+    public function testDebitThrowsWhenInsufficientFunds(
+        Number $balance,
+        Number $debit,
+    ): void
     {
         $wallet = Wallet::create(userId: 1, currency: Currency::PLN);
-        $wallet->setBalance(100.0);
+        $wallet->setBalance($balance);
 
         $this->expectException(WalletInsufficientFundsException::class);
 
-        $wallet->debit(100.01);
+        $wallet->debit($debit);
+    }
+
+    public static function insufficientAmountDataProvider(): Generator
+    {
+        yield 'from zero balance' => [
+            'balance' => new Number('0.0000000000'),
+            'debit' => new Number('0.0000000001'),
+        ];
+        yield 'debit minimally greater than balance' => [
+            'balance' => new Number('100.0000000000'),
+            'debit' => new Number('100.0000000001'),
+        ];
     }
 }

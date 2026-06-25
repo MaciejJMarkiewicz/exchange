@@ -9,6 +9,7 @@ use App\Exception\WalletBlockedException;
 use App\Exception\WalletInsufficientFundsException;
 use DateTimeImmutable;
 use InvalidArgumentException;
+use BCMath\Number;
 
 class Wallet
 {
@@ -16,7 +17,7 @@ class Wallet
         private ?int $id,
         private readonly int $userId,
         private readonly Currency $currency,
-        private float $balance,
+        private Number $balance,
         private bool $isBlocked,
         private ?DateTimeImmutable $lastActivityAt,
         private readonly DateTimeImmutable $createdAt,
@@ -29,7 +30,7 @@ class Wallet
             id: null,
             userId: $userId,
             currency: $currency,
-            balance: 0.0,
+            balance: new Number('0.0000000000'),
             isBlocked: false,
             lastActivityAt: null,
             createdAt: new DateTimeImmutable(),
@@ -51,7 +52,7 @@ class Wallet
         return $this->currency;
     }
 
-    public function getBalance(): float
+    public function getBalance(): Number
     {
         return $this->balance;
     }
@@ -71,12 +72,12 @@ class Wallet
         return $this->createdAt;
     }
 
-    public function setBalance(float $balance): void
+    public function setBalance(Number $balance): void
     {
         $this->balance = $balance;
     }
 
-    public function credit(float $amount): void
+    public function credit(Number $amount): void
     {
         $this->assertIsBlocked();
         $this->assertPositiveAmount($amount);
@@ -85,7 +86,7 @@ class Wallet
         $this->touch();
     }
 
-    public function debit(float $amount): void
+    public function debit(Number $amount): void
     {
         $this->assertIsBlocked();
         $this->assertPositiveAmount($amount);
@@ -120,9 +121,9 @@ class Wallet
         }
     }
 
-    private function assertPositiveAmount(float $amount): void
+    private function assertPositiveAmount(Number $amount): void
     {
-        if($amount <= 0.0){
+        if($amount <= 0){
             throw new InvalidArgumentException('Amount must be positive.');
         }
     }
