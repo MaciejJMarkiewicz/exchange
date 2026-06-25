@@ -6,6 +6,7 @@ namespace App\Repository;
 
 use App\Entity\CompanyWallet;
 use App\Enum\Currency;
+use BcMath\Number;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Connection;
@@ -62,7 +63,7 @@ readonly class CompanyWalletRepository implements CompanyWalletRepositoryInterfa
     /**
      * @throws Exception
      */
-    public function addToBalance(Currency $currency, string $amount): void
+    public function addToBalance(Currency $currency, Number $amount): void
     {
         $now = new DateTimeImmutable()->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
 
@@ -81,7 +82,7 @@ readonly class CompanyWalletRepository implements CompanyWalletRepositoryInterfa
 
             $this->connection->executeStatement($qb->getSQL(), [
                 'currency' => $currency->value,
-                'balance' => $amount,
+                'balance' => $amount->value,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -93,7 +94,7 @@ readonly class CompanyWalletRepository implements CompanyWalletRepositoryInterfa
                 ->where('currency = :currency');
 
             $this->connection->executeStatement($qb->getSQL(), [
-                'amount' => $amount,
+                'amount' => $amount->value,
                 'updated_at' => $now,
                 'currency' => $currency->value,
             ]);
@@ -105,7 +106,7 @@ readonly class CompanyWalletRepository implements CompanyWalletRepositoryInterfa
         return new CompanyWallet(
             id: (int) $row['id'],
             currency: Currency::from($row['currency']),
-            balance: (float) $row['balance'],
+            balance: new Number ((string) $row['balance']),
             createdAt: new DateTimeImmutable($row['created_at']),
             updatedAt: new DateTimeImmutable($row['updated_at']),
         );
