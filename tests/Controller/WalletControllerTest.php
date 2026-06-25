@@ -18,8 +18,11 @@ use App\Repository\WalletRepositoryInterface;
 use App\Service\DepositService;
 use App\Service\TransferService;
 use App\Service\WalletService;
+use BcMath\Number;
 use DateTimeImmutable;
+use Generator;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Throwable;
@@ -150,12 +153,12 @@ class WalletControllerTest extends TestCase
             id: 42,
             fromWalletId: 1,
             toWalletId: 2,
-            fromAmount: '100.0000',
-            toAmount: '25.1234',
+            fromAmount: new Number('100.0000'),
+            toAmount: new Number('25.1234'),
             fromCurrency: Currency::PLN,
             toCurrency: Currency::EUR,
-            spread: '0.1260',
-            exchangeRate: '0.250000',
+            spread: new Number('0.1260'),
+            exchangeRate: new Number('0.250000'),
             status: TransactionStatus::PENDING,
             requiresAntiFraudCheck: false,
             antiFraudCheckedAt: null,
@@ -165,7 +168,7 @@ class WalletControllerTest extends TestCase
         $this->transferService
             ->expects(self::once())
             ->method('transfer')
-            ->with(1, 1, 2, '100.00')
+            ->with(1, 1, 2, new Number('100.00'))
             ->willReturn($transaction);
 
         $request = new Request(content: json_encode([
@@ -229,14 +232,17 @@ class WalletControllerTest extends TestCase
     /**
      * @throws Throwable
      */
-    public function testTransferReturnsBadRequestWhenAmountInvalid(): void
+    #[DataProvider('invalidAmountDataProvider')]
+    public function testTransferReturnsBadRequestWhenAmountInvalid(
+        string $amount,
+    ): void
     {
         $user = new User(1, 'test@example.com', ['ROLE_USER'], new DateTimeImmutable());
 
         $request = new Request(content: json_encode([
             'fromWalletId' => 1,
             'toWalletId' => 2,
-            'amount' => '-50',
+            'amount' => $amount,
         ], JSON_THROW_ON_ERROR));
         $response = $this->controller->transfer($request, $user);
 
@@ -244,6 +250,26 @@ class WalletControllerTest extends TestCase
 
         $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('Amount must be a positive number.', $data['error']);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    public function testTransferReturnsBadRequestWhenAmountTooManyDecimalPlaces(): void
+    {
+        $user = new User(1, 'test@example.com', ['ROLE_USER'], new DateTimeImmutable());
+
+        $request = new Request(content: json_encode([
+            'fromWalletId' => 1,
+            'toWalletId' => 2,
+            'amount' => '100.123',
+        ], JSON_THROW_ON_ERROR));
+        $response = $this->controller->transfer($request, $user);
+
+        self::assertSame(400, $response->getStatusCode());
+
+        $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('Amount cannot have more than 2 decimal places.', $data['error']);
     }
 
     /**
@@ -357,11 +383,14 @@ class WalletControllerTest extends TestCase
     /**
      * @throws Throwable
      */
-    public function testDepositReturnsBadRequestWhenAmountInvalid(): void
+    #[DataProvider('invalidAmountDataProvider')]
+    public function testDepositReturnsBadRequestWhenAmountInvalid(
+        string $amount,
+    ): void
     {
         $user = new User(1, 'test@example.com', ['ROLE_USER'], new DateTimeImmutable());
 
-        $request = new Request(content: json_encode(['amount' => '-50'], JSON_THROW_ON_ERROR));
+        $request = new Request(content: json_encode(['amount' => $amount], JSON_THROW_ON_ERROR));
         $response = $this->controller->deposit(5, $request, $user);
 
         self::assertSame(400, $response->getStatusCode());
@@ -370,20 +399,49 @@ class WalletControllerTest extends TestCase
         self::assertSame('Amount must be a positive number.', $data['error']);
     }
 
+    public static function invalidAmountDataProvider(): Generator
+    {
+        yield 'below zero' => [
+            'amount' => '-50',
+        ];
+        yield 'minimally below zero' => [
+            'amount' => '-0.01',
+        ];
+        yield 'exactly zero' => [
+            'amount' => '0',
+        ];
+        yield 'not a number'  => [
+            'amount' => 'abc',
+        ];
+    }
+
     /**
      * @throws Throwable
      */
-    public function testDepositReturnsBadRequestWhenAmountExceedsMax(): void
+    #[DataProvider('exceedMaxAmountDepositeDataProvider')]
+    public function testDepositReturnsBadRequestWhenAmountExceedsMax(
+        string $fromAmountRequest,
+    ): void
     {
         $user = new User(1, 'test@example.com', ['ROLE_USER'], new DateTimeImmutable());
 
-        $request = new Request(content: json_encode(['amount' => '99999'], JSON_THROW_ON_ERROR));
+        $request = new Request(content: json_encode(['amount' => $fromAmountRequest], JSON_THROW_ON_ERROR));
         $response = $this->controller->deposit(5, $request, $user);
 
         self::assertSame(400, $response->getStatusCode());
 
         $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame(sprintf('Amount cannot exceed %s.', DepositService::MAX_AMOUNT), $data['error']);
+    }
+
+    public static function exceedMaxAmountDepositeDataProvider(): Generator
+    {
+        yield 'standard' => [
+            'fromAmountRequest' => '99999',
+        ];
+        yield 'minimally over the limit' => [
+            'fromAmountRequest' => '10000.01',
+        ];
     }
 
     /**
@@ -424,5 +482,21 @@ class WalletControllerTest extends TestCase
 
         $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('Wallet 5 is blocked.', $data['error']);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    public function testDepositeReturnsBadRequestWhenAmountTooManyDecimalPlaces(): void
+    {
+        $user = new User(1, 'test@example.com', ['ROLE_USER'], new DateTimeImmutable());
+
+        $request = new Request(content: json_encode(['amount' => '100.123'], JSON_THROW_ON_ERROR));
+        $response = $this->controller->deposit(5, $request, $user);
+
+        self::assertSame(400, $response->getStatusCode());
+
+        $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('Amount cannot have more than 2 decimal places.', $data['error']);
     }
 }

@@ -16,7 +16,9 @@ use App\Repository\WalletRepositoryInterface;
 use App\Service\DepositService;
 use App\Service\TransferService;
 use App\Service\WalletService;
+use BcMath\Number;
 use JsonException;
+use RoundingMode;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -85,8 +87,19 @@ final class WalletController extends AbstractController
             }
         }
 
-        if (!is_numeric($data['amount']) || (float) $data['amount'] <= 0) {
+        if (!is_numeric($data['amount'])){
             return new JsonResponse(['error' => 'Amount must be a positive number.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $amountNumber = new Number((string) $data['amount']);
+        $zero = new Number('0.00');
+        if($amountNumber <= $zero){
+            return new JsonResponse(['error' => 'Amount must be a positive number.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $truncateNumber = $amountNumber->round(2, RoundingMode::TowardsZero);
+        if($amountNumber->compare($truncateNumber) !== 0){
+            return new JsonResponse(['error' => 'Amount cannot have more than 2 decimal places.'], Response::HTTP_BAD_REQUEST);
         }
 
         try {
@@ -94,7 +107,7 @@ final class WalletController extends AbstractController
                 $user->getIdNotNull(),
                 (int) $data['fromWalletId'],
                 (int) $data['toWalletId'],
-                (string) $data['amount'],
+                $amountNumber,
             );
         } catch (WalletNotFoundException $e) {
             return new JsonResponse(['error' => $e->getMessage()], Response::HTTP_NOT_FOUND);
@@ -117,19 +130,31 @@ final class WalletController extends AbstractController
             return new JsonResponse(['error' => 'Missing required field: amount.'], Response::HTTP_BAD_REQUEST);
         }
 
-        if (!is_numeric($data['amount']) || (float) $data['amount'] <= 0) {
+        if (!is_numeric($data['amount'])){
             return new JsonResponse(['error' => 'Amount must be a positive number.'], Response::HTTP_BAD_REQUEST);
         }
 
-        if ((float) $data['amount'] > DepositService::MAX_AMOUNT) {
+        $amountNumber = new Number((string) $data['amount']);
+        $zero = new Number('0.00');
+        if($amountNumber <= $zero){
+            return new JsonResponse(['error' => 'Amount must be a positive number.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $maxAmount = new Number(DepositService::MAX_AMOUNT);
+        if ($amountNumber > $maxAmount) {
             return new JsonResponse(['error' => sprintf('Amount cannot exceed %s.', DepositService::MAX_AMOUNT)], Response::HTTP_BAD_REQUEST);
+        }
+
+        $truncateNumber = $amountNumber->round(2, RoundingMode::TowardsZero);
+        if($amountNumber->compare($truncateNumber) !== 0){
+            return new JsonResponse(['error' => 'Amount cannot have more than 2 decimal places.'], Response::HTTP_BAD_REQUEST);
         }
 
         try {
             $wallet = $this->depositService->deposit(
                 $user->getIdNotNull(),
                 $id,
-                (string) $data['amount'],
+                $amountNumber,
             );
         } catch (WalletNotFoundException $e) {
             return new JsonResponse(['error' => $e->getMessage()], Response::HTTP_NOT_FOUND);
