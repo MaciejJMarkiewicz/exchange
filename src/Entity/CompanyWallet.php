@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Enum\Currency;
+use BcMath\Number;
 use DateTimeImmutable;
 
 class CompanyWallet
@@ -12,7 +13,7 @@ class CompanyWallet
     public function __construct(
         private ?int $id,
         private readonly Currency $currency,
-        private float $balance,
+        private Number $balance,
         private readonly DateTimeImmutable $createdAt,
         private DateTimeImmutable $updatedAt,
     ) {
@@ -25,7 +26,7 @@ class CompanyWallet
         return new self(
             id: null,
             currency: $currency,
-            balance: 0.0,
+            balance: new Number('0.0'),
             createdAt: $now,
             updatedAt: $now,
         );
@@ -41,7 +42,7 @@ class CompanyWallet
         return $this->currency;
     }
 
-    public function getBalance(): float
+    public function getBalance(): Number
     {
         return $this->balance;
     }
@@ -56,7 +57,7 @@ class CompanyWallet
         return $this->updatedAt;
     }
 
-    public function setBalance(float $balance): void
+    public function setBalance(Number $balance): void
     {
         $this->balance = $balance;
     }

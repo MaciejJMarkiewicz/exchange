@@ -6,7 +6,10 @@ namespace App\Tests\Entity;
 
 use App\Entity\CompanyWallet;
 use App\Enum\Currency;
+use BcMath\Number;
 use DateTimeImmutable;
+use Generator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class CompanyWalletTest extends TestCase
@@ -17,7 +20,7 @@ class CompanyWalletTest extends TestCase
 
         $this->assertNull($wallet->getId());
         $this->assertSame(Currency::EUR, $wallet->getCurrency());
-        $this->assertSame(0.0, $wallet->getBalance());
+        $this->assertEquals(new Number('0.0000000000'), $wallet->getBalance());
     }
 
     public function testCreateSetsTimestamps(): void
@@ -39,21 +42,35 @@ class CompanyWalletTest extends TestCase
         $this->assertSame($wallet->getCreatedAt(), $wallet->getUpdatedAt());
     }
 
-    public function testSetBalance(): void
+    #[DataProvider('validAmountSetBalanceDataProvider')]
+    public function testSetBalance(
+        Number $balance
+    ): void
     {
         $wallet = CompanyWallet::create(Currency::PLN);
-        $wallet->setBalance(250.75);
+        $wallet->setBalance($balance);
 
-        $this->assertSame(250.75, $wallet->getBalance());
+        $this->assertEquals($balance, $wallet->getBalance());
     }
 
-    public function testSetBalanceToZero(): void
+    #[DataProvider('validAmountSetBalanceDataProvider')]
+    public function testSetBalanceOverrideBalance(
+        Number $balance
+    ): void
     {
+        $startBalance = new Number('100.0000000000');
         $wallet = CompanyWallet::create(Currency::PLN);
-        $wallet->setBalance(100.0);
-        $wallet->setBalance(0.0);
+        $wallet->setBalance($startBalance);
+        $wallet->setBalance($balance);
 
-        $this->assertSame(0.0, $wallet->getBalance());
+        $this->assertEquals($balance, $wallet->getBalance());
+    }
+
+    public static function validAmountSetBalanceDataProvider(): Generator
+    {
+        yield 'standard' => ['balance' => new Number('250.7500000000')];
+        yield 'zero' => ['balance' => new Number('0.0000000000')];
+        yield 'minimal' => ['balance' => new Number('0.0000000001')];
     }
 
     public function testGetCurrency(): void
