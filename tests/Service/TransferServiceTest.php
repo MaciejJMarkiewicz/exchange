@@ -121,7 +121,7 @@ class TransferServiceTest extends TestCase
         $this->transactionRepository->expects(self::never())->method('save');
 
         $this->expectException(WalletNotFoundException::class);
-        $this->expectExceptionMessage('Wallet 99 not found.');
+        $this->expectExceptionMessageMatches("/^Wallet 99 not found.$/");
 
         $this->transferService->transfer(1, 99, 2, new Number('100.00'));
     }
@@ -141,7 +141,7 @@ class TransferServiceTest extends TestCase
         $this->transactionRepository->expects(self::never())->method('save');
 
         $this->expectException(WalletNotFoundException::class);
-        $this->expectExceptionMessage('Wallet 99 not found.');
+        $this->expectExceptionMessageMatches("/^Wallet 99 not found.$/");
 
         $this->transferService->transfer(1, 1, 99, new Number('100.00'));
     }
@@ -189,7 +189,7 @@ class TransferServiceTest extends TestCase
         $this->transactionRepository->expects(self::never())->method('save');
 
         $this->expectException(WalletNotFoundException::class);
-        $this->expectExceptionMessage('Wallet 1 not found.');
+        $this->expectExceptionMessageMatches("/^Wallet 1 not found.$/");
 
         $this->transferService->transfer(1, 1, 2, new Number('100.00'));
     }
@@ -210,7 +210,7 @@ class TransferServiceTest extends TestCase
         $this->transactionRepository->expects(self::never())->method('save');
 
         $this->expectException(WalletNotFoundException::class);
-        $this->expectExceptionMessage('Wallet 2 not found.');
+        $this->expectExceptionMessageMatches("/^Wallet 2 not found.$/");
 
         $this->transferService->transfer(1, 1, 2, new Number('100.00'));
     }

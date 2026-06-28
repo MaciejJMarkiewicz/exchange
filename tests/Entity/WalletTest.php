@@ -114,7 +114,7 @@ class WalletTest extends TestCase
         $wallet = Wallet::create(userId: 1, currency: Currency::PLN);
 
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Amount must be positive.');
+        $this->expectExceptionMessageMatches("/^Amount must be positive.$/");
 
         $wallet->credit($amount);
     }
@@ -170,7 +170,7 @@ class WalletTest extends TestCase
         $wallet = Wallet::create(userId: 1, currency: Currency::PLN);
 
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Amount must be positive.');
+        $this->expectExceptionMessageMatches("/^Amount must be positive.$/");
 
         $wallet->debit($amount);
     }
