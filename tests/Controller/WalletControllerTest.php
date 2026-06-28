@@ -18,6 +18,7 @@ use App\Repository\WalletRepositoryInterface;
 use App\Service\DepositService;
 use App\Service\TransferService;
 use App\Service\WalletService;
+use App\Service\WithdrawService;
 use BcMath\Number;
 use DateTimeImmutable;
 use Generator;
@@ -35,6 +36,7 @@ class WalletControllerTest extends TestCase
     private TransferService $transferService;
     private DepositService $depositService;
     private WalletController $controller;
+    private WithdrawService $withdrawService;
 
     protected function setUp(): void
     {
@@ -42,12 +44,14 @@ class WalletControllerTest extends TestCase
         $this->walletRepository = $this->createMock(WalletRepositoryInterface::class);
         $this->transferService = $this->createMock(TransferService::class);
         $this->depositService = $this->createMock(DepositService::class);
+        $this->withdrawService = $this->createMock(WithdrawService::class);
 
         $this->controller = new WalletController(
             $this->walletService,
             $this->walletRepository,
             $this->transferService,
             $this->depositService,
+            $this->withdrawService,
         );
     }
 
@@ -498,5 +502,140 @@ class WalletControllerTest extends TestCase
 
         $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('Amount cannot have more than 2 decimal places.', $data['error']);
+    }
+
+    /**
+     * @throws Throwable
+     */
+
+    public function testWithdrawSuccessfully(): void
+    {
+        $userId = 1;
+        $walletId = 5;
+        $amount = '100.00';
+        $user = new User($userId, 'test@example.com', ['ROLE_USER'], new DateTimeImmutable());
+        $wallet = Wallet::create($userId, Currency::PLN);
+
+        $this->withdrawService
+            ->expects(self::once())
+            ->method('withdraw')
+            ->with($userId, $walletId, new Number($amount))
+            ->willReturn($wallet);
+
+        $request = new Request(content: json_encode(['amount' => $amount], JSON_THROW_ON_ERROR));
+        $response = $this->controller->withdraw($walletId, $request, $user);
+
+        self::assertSame(200, $response->getStatusCode());
+    }
+
+    /**
+     * @throws Throwable
+     */
+    public function testWithdrawReturnsBadRequestWhenAmountMissing(): void
+    {
+        $user = new User(1, 'test@example.com', ['ROLE_USER'], new DateTimeImmutable());
+
+        $request = new Request(content: json_encode([], JSON_THROW_ON_ERROR));
+        $response = $this->controller->withdraw(5, $request, $user);
+
+        self::assertSame(400, $response->getStatusCode());
+
+        $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('Missing required field: amount.', $data['error']);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    #[DataProvider('invalidAmountDataProvider')]
+    public function testWithdrawReturnsBadRequestWhenAmountInvalid(
+        string $amount,
+    ): void
+    {
+        $user = new User(1, 'test@example.com', ['ROLE_USER'], new DateTimeImmutable());
+
+        $request = new Request(content: json_encode(['amount' => $amount], JSON_THROW_ON_ERROR));
+        $response = $this->controller->withdraw(5, $request, $user);
+
+        self::assertSame(400, $response->getStatusCode());
+
+        $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('Amount must be a positive number.', $data['error']);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    public function testWithdrawReturnsBadRequestWhenAmountTooManyDecimalPlaces(): void
+    {
+        $user = new User(1, 'test@example.com', ['ROLE_USER'], new DateTimeImmutable());
+
+        $request = new Request(content: json_encode(['amount' => '100.123'], JSON_THROW_ON_ERROR));
+        $response = $this->controller->withdraw(5, $request, $user);
+
+        self::assertSame(400, $response->getStatusCode());
+
+        $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('Amount cannot have more than 2 decimal places.', $data['error']);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    public function testWithdrawReturnsNotFoundWhenWalletNotFound(): void
+    {
+        $user = new User(1, 'test@example.com', ['ROLE_USER'], new DateTimeImmutable());
+
+        $this->withdrawService
+            ->method('withdraw')
+            ->willThrowException(new WalletNotFoundException(99));
+
+        $request = new Request(content: json_encode(['amount' => '100.00'], JSON_THROW_ON_ERROR));
+        $response = $this->controller->withdraw(99, $request, $user);
+
+        self::assertSame(404, $response->getStatusCode());
+
+        $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('Wallet 99 not found.', $data['error']);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    public function testWithdrawReturnsUnprocessableWhenWalletBlocked(): void
+    {
+        $user = new User(1, 'test@example.com', ['ROLE_USER'], new DateTimeImmutable());
+
+        $this->withdrawService
+            ->method('withdraw')
+            ->willThrowException(new WalletBlockedException(5));
+
+        $request = new Request(content: json_encode(['amount' => '100.00'], JSON_THROW_ON_ERROR));
+        $response = $this->controller->withdraw(5, $request, $user);
+
+        self::assertSame(422, $response->getStatusCode());
+
+        $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('Wallet 5 is blocked.', $data['error']);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    public function testWithdrawReturnsUnprocessableWhenWalletHasInsufficientFunds(): void
+    {
+        $user = new User(1, 'test@example.com', ['ROLE_USER'], new DateTimeImmutable());
+
+        $this->withdrawService
+            ->method('withdraw')
+            ->willThrowException(new WalletInsufficientFundsException(1));
+
+        $request = new Request(content: json_encode(['amount' => '100.00'], JSON_THROW_ON_ERROR));
+        $response = $this->controller->withdraw(1, $request, $user);
+
+        self::assertSame(422, $response->getStatusCode());
+
+        $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('Wallet 1 has insufficient funds.', $data['error']);
     }
 }

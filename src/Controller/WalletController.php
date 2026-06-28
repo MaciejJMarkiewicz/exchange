@@ -16,6 +16,7 @@ use App\Repository\WalletRepositoryInterface;
 use App\Service\DepositService;
 use App\Service\TransferService;
 use App\Service\WalletService;
+use App\Service\WithdrawService;
 use BcMath\Number;
 use JsonException;
 use RoundingMode;
@@ -31,10 +32,11 @@ use ValueError;
 final class WalletController extends AbstractController
 {
     public function __construct(
-        private readonly WalletService $walletService,
+        private readonly WalletService             $walletService,
         private readonly WalletRepositoryInterface $walletRepository,
-        private readonly TransferService $transferService,
-        private readonly DepositService $depositService,
+        private readonly TransferService           $transferService,
+        private readonly DepositService            $depositService,
+        private readonly WithdrawService           $withdrawService,
     ) {
     }
 
@@ -159,6 +161,48 @@ final class WalletController extends AbstractController
         } catch (WalletNotFoundException $e) {
             return new JsonResponse(['error' => $e->getMessage()], Response::HTTP_NOT_FOUND);
         } catch (WalletBlockedException $e) {
+            return new JsonResponse(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return new JsonResponse(new WalletResponse($wallet));
+    }
+
+    /**
+     * @throws JsonException
+     */
+    #[Route('/{id}/withdraw', methods: ['POST'])]
+    public function withdraw(int $id, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $data = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR) ?? [];
+
+        if (!isset($data['amount'])) {
+            return new JsonResponse(['error' => 'Missing required field: amount.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        if (!is_numeric($data['amount'])){
+            return new JsonResponse(['error' => 'Amount must be a positive number.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $amountNumber = new Number((string) $data['amount']);
+        $zero = new Number('0.00');
+        if($amountNumber <= $zero){
+            return new JsonResponse(['error' => 'Amount must be a positive number.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $truncateNumber = $amountNumber->round(2, RoundingMode::TowardsZero);
+        if($amountNumber->compare($truncateNumber) !== 0){
+            return new JsonResponse(['error' => 'Amount cannot have more than 2 decimal places.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        try {
+            $wallet = $this->withdrawService->withdraw(
+                $user->getIdNotNull(),
+                $id,
+                $amountNumber,
+            );
+        } catch (WalletNotFoundException $e) {
+            return new JsonResponse(['error' => $e->getMessage()], Response::HTTP_NOT_FOUND);
+        } catch (WalletBlockedException | WalletInsufficientFundsException $e) {
             return new JsonResponse(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 

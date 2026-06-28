@@ -98,6 +98,41 @@
             "description": "Deposits funds into the specified wallet. Maximum single deposit: 10000. Returns 422 if the wallet is blocked."
           },
           "response": []
+        },
+        {
+          "name": "Withdraw",
+          "request": {
+              "method": "POST",
+              "header": [
+                  {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                  }
+              ],
+              "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": \"500.00\"\n}",
+                  "options": {
+                      "raw": {
+                          "language": "json"
+                      }
+                  }
+              },
+              "url": {
+                  "raw": "{{baseUrl}}/api/wallets/1/withdraw",
+                  "host": [
+                      "{{baseUrl}}"
+                  ],
+                  "path": [
+                      "api",
+                      "wallets",
+                      "1",
+                      "withdraw"
+                  ]
+              },
+              "description": "Withdraws funds from the specified wallet.\n\nReturns 422 if the wallet is blocked or has insufficient funds."
+          },
+          "response": []
         }
       ]
     },
