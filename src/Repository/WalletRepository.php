@@ -31,7 +31,8 @@ readonly class WalletRepository implements WalletRepositoryInterface
         $qb
             ->select('*')
             ->from(self::TABLE_NAME)
-            ->where('id = :id');
+            ->where('id = :id')
+            ->andWhere('deleted_id = 0');
 
         $row = $this->connection->fetchAssociative($qb->getSQL(), ['id' => $id]);
 
@@ -54,7 +55,8 @@ readonly class WalletRepository implements WalletRepositoryInterface
         $qb
             ->select('*')
             ->from(self::TABLE_NAME)
-            ->where('user_id = :user_id');
+            ->where('user_id = :user_id')
+            ->andWhere('deleted_id = 0');
 
         $rows = $this->connection->fetchAllAssociative($qb->getSQL(), ['user_id' => $userId]);
 
@@ -72,7 +74,8 @@ readonly class WalletRepository implements WalletRepositoryInterface
             ->select('*')
             ->from(self::TABLE_NAME)
             ->where('user_id = :user_id')
-            ->andWhere('currency = :currency');
+            ->andWhere('currency = :currency')
+            ->andWhere('deleted_id = 0');
 
         $row = $this->connection->fetchAssociative($qb->getSQL(), [
             'user_id' => $userId,
@@ -170,6 +173,29 @@ readonly class WalletRepository implements WalletRepositoryInterface
                 'balance' => $wallet->getBalance()->value,
                 'is_blocked' => (int) $wallet->isBlocked(),
                 'last_activity_at' => $wallet->getLastActivityAt()?->setTimezone(timezone: new DateTimeZone('UTC'))->format('Y-m-d H:i:s'),
+                'id' => $wallet->getId(),
+            ]
+        );
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function delete(Wallet $wallet): void
+    {
+        $qb = $this->connection->createQueryBuilder();
+
+        $qb
+            ->update(self::TABLE_NAME)
+            ->set('deleted_at', ':deleted_at')
+            ->set('deleted_id', ':deleted_id')
+            ->where('id = :id');
+
+        $this->connection->executeQuery(
+            $qb->getSQL(),
+            [
+                'deleted_at' =>  new DateTimeImmutable('now', new DateTimeZone('UTC'))->format('Y-m-d H:i:s'),
+                'deleted_id' => $wallet->getId(),
                 'id' => $wallet->getId(),
             ]
         );
