@@ -133,6 +133,25 @@
               "description": "Withdraws funds from the specified wallet.\n\nReturns 422 if the wallet is blocked or has insufficient funds."
           },
           "response": []
+        },
+        {
+          "name": "Delete Wallet",
+          "request": {
+              "method": "DELETE",
+              "url": {
+                  "raw": "{{baseUrl}}/api/wallets/1",
+                  "host": [
+                      "{{baseUrl}}"
+                  ],
+                  "path": [
+                      "api",
+                      "wallets",
+                      "1"
+                  ]
+              },
+              "description": "Deletes the specified wallet.\nReturns 404 if the wallet is not found, 400 if it contains funds (balance ≥ 0.01), or 409 if it has unfinished transactions."
+          },
+          "response": []
         }
       ]
     },

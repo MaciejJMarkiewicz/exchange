@@ -10,9 +10,12 @@ use App\Entity\User;
 use App\Enum\Currency;
 use App\Exception\WalletAlreadyExistsException;
 use App\Exception\WalletBlockedException;
+use App\Exception\WalletHasUnfinishedTransactionsException;
 use App\Exception\WalletInsufficientFundsException;
+use App\Exception\WalletNotEmptyException;
 use App\Exception\WalletNotFoundException;
 use App\Repository\WalletRepositoryInterface;
+use App\Service\DeleteWalletService;
 use App\Service\DepositService;
 use App\Service\TransferService;
 use App\Service\WalletService;
@@ -33,6 +36,7 @@ final class WalletController extends AbstractController
 {
     public function __construct(
         private readonly WalletService             $walletService,
+        private readonly DeleteWalletService       $deleteWalletService,
         private readonly WalletRepositoryInterface $walletRepository,
         private readonly TransferService           $transferService,
         private readonly DepositService            $depositService,
@@ -73,6 +77,25 @@ final class WalletController extends AbstractController
         }
 
         return new JsonResponse(new WalletResponse($wallet), Response::HTTP_CREATED);
+    }
+
+    /**
+     * @throws JsonException
+     */
+    #[Route('/{id}', methods: ['DELETE'])]
+    public function delete(int $id, #[CurrentUser] User $user): Response
+    {
+        try {
+            $this->deleteWalletService->deleteWallet($user->getIdNotNull(), $id);
+        } catch (WalletNotFoundException $e){
+            return new JsonResponse(['error' => $e->getMessage()], Response::HTTP_NOT_FOUND);
+        } catch (WalletNotEmptyException $e) {
+            return new JsonResponse(['error' => $e->getMessage()], Response::HTTP_BAD_REQUEST);
+        } catch (WalletHasUnfinishedTransactionsException $e) {
+            return new JsonResponse(['error' => $e->getMessage()], Response::HTTP_CONFLICT);
+        }
+
+        return new Response(null, Response::HTTP_NO_CONTENT);
     }
 
     /**

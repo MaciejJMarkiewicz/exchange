@@ -12,9 +12,12 @@ use App\Enum\Currency;
 use App\Enum\TransactionStatus;
 use App\Exception\WalletAlreadyExistsException;
 use App\Exception\WalletBlockedException;
+use App\Exception\WalletHasUnfinishedTransactionsException;
 use App\Exception\WalletInsufficientFundsException;
+use App\Exception\WalletNotEmptyException;
 use App\Exception\WalletNotFoundException;
 use App\Repository\WalletRepositoryInterface;
+use App\Service\DeleteWalletService;
 use App\Service\DepositService;
 use App\Service\TransferService;
 use App\Service\WalletService;
@@ -37,6 +40,7 @@ class WalletControllerTest extends TestCase
     private DepositService $depositService;
     private WalletController $controller;
     private WithdrawService $withdrawService;
+    private DeleteWalletService $deleteWalletService;
 
     protected function setUp(): void
     {
@@ -45,9 +49,11 @@ class WalletControllerTest extends TestCase
         $this->transferService = $this->createMock(TransferService::class);
         $this->depositService = $this->createMock(DepositService::class);
         $this->withdrawService = $this->createMock(WithdrawService::class);
+        $this->deleteWalletService = $this->createMock(DeleteWalletService::class);
 
         $this->controller = new WalletController(
             $this->walletService,
+            $this->deleteWalletService,
             $this->walletRepository,
             $this->transferService,
             $this->depositService,
@@ -637,5 +643,93 @@ class WalletControllerTest extends TestCase
 
         $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('Wallet 1 has insufficient funds.', $data['error']);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    public function testDeleteWalletSuccessfully(): void
+    {
+        $userId = 1;
+        $walletId = 1;
+        $user = new User($userId, 'test@example.com', ['ROLE_USER'], new DateTimeImmutable());
+
+        $this->deleteWalletService
+            ->expects(self::once())
+            ->method('deleteWallet')
+            ->with($userId, $walletId);
+
+        $response = $this->controller->delete($walletId, $user);
+
+        self::assertSame(204, $response->getStatusCode());
+    }
+
+    /**
+     * @throws Throwable
+     */
+    public function testDeleteReturnsNotFoundWhenWalletNotFound(): void
+    {
+        $userId = 1;
+        $walletId = 99;
+        $user = new User($userId, 'test@example.com', ['ROLE_USER'], new DateTimeImmutable());
+
+        $this->deleteWalletService
+            ->expects(self::once())
+            ->method('deleteWallet')
+            ->with($userId, $walletId)
+            ->willThrowException(new WalletNotFoundException($walletId));
+
+        $response = $this->controller->delete($walletId, $user);
+
+        self::assertSame(404, $response->getStatusCode());
+
+        $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('Wallet 99 not found.', $data['error']);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    public function testDeleteReturnsNotEmptyWhenWalletHasFunds(): void
+    {
+        $userId = 1;
+        $walletId = 1;
+        $user = new User($userId, 'test@example.com', ['ROLE_USER'], new DateTimeImmutable());
+
+        $this->deleteWalletService
+            ->expects(self::once())
+            ->method('deleteWallet')
+            ->with($userId, $walletId)
+            ->willThrowException(new WalletNotEmptyException($walletId));
+
+        $response = $this->controller->delete($walletId, $user);
+
+        self::assertSame(400, $response->getStatusCode());
+
+        $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('Wallet 1 is not empty.', $data['error']);
+    }
+
+    /**
+     * @throws Throwable
+     */
+    public function testDeleteReturnsHasUnfinishedTransactionsWhenWalletHasUnfinishedTransactions(): void
+    {
+        $userId = 1;
+        $walletId = 1;
+        $user = new User($userId, 'test@example.com', ['ROLE_USER'], new DateTimeImmutable());
+
+        $this->deleteWalletService
+            ->expects(self::once())
+            ->method('deleteWallet')
+            ->with($userId, $walletId)
+            ->willThrowException(new WalletHasUnfinishedTransactionsException($walletId));
+
+        $response = $this->controller->delete($walletId, $user);
+
+        self::assertSame(409, $response->getStatusCode());
+
+        $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('Wallet 1 has unfinished transactions.', $data['error']);
     }
 }
