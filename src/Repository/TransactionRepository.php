@@ -10,6 +10,7 @@ use App\Enum\TransactionStatus;
 use BcMath\Number;
 use DateTimeImmutable;
 use DateTimeZone;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
 use ReflectionClass;
@@ -191,5 +192,28 @@ readonly class TransactionRepository implements TransactionRepositoryInterface
                 'id' => $transaction->getId(),
             ]
         );
+    }
+
+    public function hasUnfinishedTransactionsForWallet(int $walletId): bool{
+        $qb = $this->connection->createQueryBuilder();
+
+        $qb
+            ->select('count(id) as count')
+            ->from(self::TABLE_NAME)
+            ->where($qb->expr()->or('from_wallet_id = :wallet_id',
+                                    'to_wallet_id = :wallet_id'))
+            ->andWhere('status IN (:statuses)');
+
+        $count = $this->connection->fetchOne($qb->getSQL(),
+            [
+                'wallet_id' => $walletId,
+                'statuses' => [TransactionStatus::PENDING->value, TransactionStatus::FRAUD_REVIEW->value],
+            ],
+            [
+                'statuses' => ArrayParameterType::STRING,
+            ]
+        );
+
+        return (int) $count > 0;
     }
 }

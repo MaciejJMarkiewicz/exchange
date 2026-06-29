@@ -18,4 +18,5 @@ interface TransactionRepositoryInterface
     public function findByStatus(TransactionStatus $status): array;
 
     public function save(Transaction $transaction): void;
+    public function hasUnfinishedTransactionsForWallet(int $walletId): bool;
 }
