@@ -206,4 +206,39 @@ class WalletTest extends TestCase
             'debit' => new Number('100.0000000001'),
         ];
     }
+
+    #[DataProvider('underMinimumBalanceProvider')]
+    public function isEmptyReturnsTrueWhenBalanceIsUnderMinimum(
+        Number $balance,
+    ): void
+    {
+        $wallet = Wallet::create(userId: 1, currency: Currency::PLN);
+        $wallet->setBalance($balance);
+
+        $this->assertTrue($wallet->isEmpty());
+    }
+
+    public static function underMinimumBalanceProvider(): Generator
+    {
+        yield 'zero' => ['balance' =>  new Number('0.0000000000')];
+        yield 'just below limit' => ['balance' =>  new Number('0.0099999999')];
+    }
+
+    #[DataProvider('equalOrOverMinimumBalanceProvider')]
+    public function testIsEmptyReturnsFalseWhenBalanceIsOverMinimum(
+        Number $balance
+    ): void
+    {
+        $wallet = Wallet::create(userId: 1, currency: Currency::PLN);
+        $wallet->setBalance($balance);
+
+        $this->assertFalse($wallet->isEmpty());
+    }
+
+    public static function equalOrOverMinimumBalanceProvider(): Generator
+    {
+        yield 'standard' => ['balance' => new Number('100.0000000000')];
+        yield 'exact limit' => ['balance' => new Number('0.0100000000')];
+        yield 'just above limit' => ['balance' => new Number('0.0100000001')];
+    }
 }

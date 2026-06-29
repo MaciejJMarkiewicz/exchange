@@ -127,4 +127,9 @@ class Wallet
             throw new InvalidArgumentException('Amount must be positive.');
         }
     }
+
+    public function isEmpty(): bool
+    {
+        return $this->balance < new Number('0.01');
+    }
 }
