@@ -35,11 +35,7 @@ final readonly class TransactionProcessorService
 
             $this->companyWalletRepository->addToBalance($transaction->getToCurrency(), $transaction->getSpread());
 
-            $transaction->setStatus(TransactionStatus::COMPLETED);
-
-            if ($transaction->requiresAntiFraudCheck()) {
-                $transaction->setAntiFraudCheckedAt(new DateTimeImmutable());
-            }
+            $transaction->complete();
 
             $this->transactionRepository->save($transaction);
 
@@ -58,14 +54,11 @@ final readonly class TransactionProcessorService
 
             $fromWallet->credit($transaction->getFromAmount());
             $this->walletRepository->save($fromWallet);
-            $transaction->setStatus(TransactionStatus::REJECTED);
 
-            if ($transaction->requiresAntiFraudCheck()) {
-                $transaction->setAntiFraudCheckedAt(new DateTimeImmutable());
-            }
+            $transaction->reject();
 
         }catch (WalletNotFoundException | WalletBlockedException $e){
-            $transaction->setStatus(TransactionStatus::FAILED_REFUND);
+            $transaction->failRefund();
         }
         $this->transactionRepository->save($transaction);
     }
