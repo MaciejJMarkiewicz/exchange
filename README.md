@@ -19,6 +19,16 @@ USD/EUR pair.
 
 Earnings across all wallets are tracked via the `app:company-wallet` console command.
 
+## Architectural Decisions
+
+- To ensure calculation accuracy, `BcMath\Number` and `DECIMAL(24,10)` in the database were used.  
+- The precision for `wallet`, `transaction`, `exchange`, and `spread` has been set to 10 decimal places.  
+- The precision for external operations (`deposit`, `withdraw`, `transfer`) has been set to 2 decimal places.  
+- A wallet with a balance less than the precision of external operations is considered empty to allow it to be deleted.  
+- Wallet deletion was performed using soft deletion. Any remaining funds in the wallet are retained in the deleted account.
+The architecture allows for an easy change to automatically add this remaining balance to the `company wallet`.  
+- Due to asynchronous transactions, if funds cannot be refunded to the source wallet, the transaction is marked with the `failed_refund` status.  
+
 ---
 
 ## Prerequisites
@@ -86,12 +96,14 @@ docker exec -it php-fpm composer tests
 
 All endpoints require Bearer token authentication. Obtain a token with `app:create-user`.
 
-| Method | Path                        | Description                                                                                                                                                                            |
-|--------|-----------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `GET`  | `/api/wallets`              | List all wallets belonging to the authenticated user.                                                                                                                                  |
-| `POST` | `/api/wallets`              | Create a new wallet. Body: `{ "currency": "PLN" }`. Supported currencies: `PLN`, `EUR`, `USD`, `GBP`, `JPY`, `CHF`, `HUF`. Returns `409` if a wallet for that currency already exists. |
-| `POST` | `/api/wallets/{id}/deposit` | Deposit funds into a wallet. Body: `{ "amount": "500.00" }`. Maximum single deposit: `10000`. Returns `422` if the wallet is blocked.                                                  |
-| `POST` | `/api/wallets/transfer`     | Transfer funds between two wallets of the authenticated user (currency exchange supported). Body: `{ "fromWalletId": 1, "toWalletId": 2, "amount": "100.00" }`.                        |
+| Method   | Path                         | Description                                                                                                                                                                            |
+|----------|------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `GET`    | `/api/wallets`               | List all wallets belonging to the authenticated user.                                                                                                                                  |
+| `POST`   | `/api/wallets`               | Create a new wallet. Body: `{ "currency": "PLN" }`. Supported currencies: `PLN`, `EUR`, `USD`, `GBP`, `JPY`, `CHF`, `HUF`. Returns `409` if a wallet for that currency already exists. |
+| `POST`   | `/api/wallets/{id}/deposit`  | Deposit funds into a wallet. Body: `{ "amount": "500.00" }`. Maximum single deposit: `10000`. Returns `422` if the wallet is blocked.                                                  |
+| `POST`   | `/api/wallets/transfer`      | Transfer funds between two wallets of the authenticated user (currency exchange supported). Body: `{ "fromWalletId": 1, "toWalletId": 2, "amount": "100.00" }`.                        |
+| `POST`   | `/api/wallets/{id}/withdraw` | Withdraws funds from the specified wallet. Returns 422 if the wallet is blocked or has insufficient funds.                                                                             |
+| `DELETE` | `/api/wallets/{id}`          | Deletes the specified wallet. Returns 404 if the wallet is not found, 400 if it contains funds (balance ≥ 0.01), or 409 if it has unfinished transactions.                             |
 
 A ready-to-use Postman collection is available at [`exchange-api.postman_collection.json`](./exchange-api.postman_collection.json).
 Set the `authToken` variable to the token returned by `app:create-user`.
