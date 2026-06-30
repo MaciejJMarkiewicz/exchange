@@ -132,4 +132,27 @@ class Transaction
     {
         $this->antiFraudCheckedAt = $antiFraudCheckedAt;
     }
+
+    public function complete(): void
+    {
+        $this->status = TransactionStatus::COMPLETED;
+
+        if ($this->requiresAntiFraudCheck()) {
+            $this->antiFraudCheckedAt = new DateTimeImmutable();
+        }
+    }
+
+    public function reject(): void
+    {
+        $this->status = TransactionStatus::REJECTED;
+
+        if ($this->requiresAntiFraudCheck()) {
+            $this->antiFraudCheckedAt = new DateTimeImmutable();
+        }
+    }
+
+    public function failRefund(): void
+    {
+        $this->status = TransactionStatus::FAILED_REFUND;
+    }
 }

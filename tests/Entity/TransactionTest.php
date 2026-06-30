@@ -71,6 +71,59 @@ class TransactionTest extends TestCase
         $this->assertNull($transaction->getAntiFraudCheckedAt());
     }
 
+    public function testComplete(): void
+    {
+        $transaction = $this->makeTransaction();
+
+        $transaction->complete();
+
+        $this->assertSame(TransactionStatus::COMPLETED, $transaction->getStatus());
+        $this->assertNull($transaction->getAntiFraudCheckedAt());
+    }
+    public function testCompleteWithAntiFraudCheck(): void
+    {
+        $transaction = $this->makeTransaction(requiresAntiFraudCheck: true);
+
+        $before = new DateTimeImmutable();
+        $transaction->complete();
+        $after = new DateTimeImmutable();
+
+        $this->assertSame(TransactionStatus::COMPLETED, $transaction->getStatus());
+        $this->assertGreaterThanOrEqual($before, $transaction->getAntiFraudCheckedAt());
+        $this->assertLessThanOrEqual($after, $transaction->getAntiFraudCheckedAt());
+    }
+
+    public function testReject(): void
+    {
+        $transaction = $this->makeTransaction();
+
+        $transaction->reject();
+
+        $this->assertSame(TransactionStatus::REJECTED, $transaction->getStatus());
+        $this->assertNull($transaction->getAntiFraudCheckedAt());
+    }
+    public function testRejectWithAntiFraudCheck(): void
+    {
+        $transaction = $this->makeTransaction(requiresAntiFraudCheck: true);
+
+        $before = new DateTimeImmutable();
+        $transaction->reject();
+        $after = new DateTimeImmutable();
+
+        $this->assertSame(TransactionStatus::REJECTED, $transaction->getStatus());
+        $this->assertGreaterThanOrEqual($before, $transaction->getAntiFraudCheckedAt());
+        $this->assertLessThanOrEqual($after, $transaction->getAntiFraudCheckedAt());
+    }
+
+    public function testFailRefund(): void
+    {
+        $transaction = $this->makeTransaction();
+
+        $transaction->failRefund();
+
+        $this->assertSame(TransactionStatus::FAILED_REFUND, $transaction->getStatus());
+    }
+
     private function makeTransaction(bool $requiresAntiFraudCheck = false): Transaction
     {
         return Transaction::create(
